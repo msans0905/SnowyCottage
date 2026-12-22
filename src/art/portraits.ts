@@ -1,6 +1,7 @@
 import { lookOf, type CharacterName, type HairStyle, type Look } from '../characters.ts';
 import { CARD_H, CARD_W } from '../select.ts';
 import { drawText } from './font.ts';
+import { BLACK_CAP } from './player.ts';
 import { OAK, OUTLINE, WOOD, icicles, planks, puff, snowCap, type Circle } from './materials.ts';
 import { Surface, clamp, fbm, hash, mix, noise, pick } from './surface.ts';
 
@@ -27,8 +28,10 @@ const HAIR: Record<HairStyle, { back: Circle[]; front: Circle[] }> = {
     front: [[-10, 13, 4], [-8, 8, 5], [-2, 6, 6], [5, 7, 5.5], [9, 9, 4.5], [10, 14, 3.5], [-4, 11, 2.5]],
   },
   sack: { back: [], front: [] },
+  flowing: { back: [], front: [] }, beanie: { back: [], front: [] },   // never on a card
   spiky: { back: [], front: [[-7, 11, 3], [-3, 9, 3.5], [2, 9, 3]] },
   cap: { back: [[-9, 17, 3.5], [9, 17, 3.5], [-9, 21, 2.5], [9, 21, 2.5]], front: [] },
+  backcap: { back: [[-9, 15, 3], [9, 15, 3], [-9, 18, 2], [9, 18, 2]], front: [] },
   fringe: {
     back: [[0, 12, 11], [-9, 14, 4], [9, 14, 4]],
     front: [[-8, 11, 3.5], [-6, 7, 4], [0, 6, 5], [6, 7, 4], [8, 11, 3.5], [-4, 12, 2.5], [0, 12, 2.7], [4, 12, 2.5]],
@@ -110,6 +113,13 @@ function bust(look: Look, seed: number) {
     for (let y = 3; y < 11; y++) { const v = Math.round((1 - ((11 - y) / 9) ** 4) ** 0.5 * 10); s.rect(CX - v, y, v * 2 + 1, 1, (x) => CAP[x < CX - v * 0.3 ? 1 : x > CX + v * 0.55 ? 2 : 0]); }
     s.rect(CX - 2, 4, 5, 3, 0xf1f6ff); s.rect(CX, 5, 1, 1, 0xd0413c); s.rect(CX - 1, 2, 3, 1, CAP[1]);
     for (let y = 8; y < 14; y++) { const v = Math.round(12 - Math.abs(y - 10.5) * 0.7); s.rect(CX - v, y, v * 2 + 1, 1, y < 9 ? CAP[1] : (x) => BRIM[(y > 12 || x > CX + 6) ? 1 : 0]); }
+  } else if (look.style === 'backcap') {
+    // on backwards: a round crown, a gap with hair showing through, and the strap across the forehead
+    for (let y = 1; y < 12; y++) { const v = Math.round((1 - ((12 - y) / 11.5) ** 3) ** 0.5 * 11); s.rect(CX - v, y, v * 2 + 1, 1, (x) => BLACK_CAP[x < CX - v * 0.35 ? 1 : x > CX + v * 0.55 ? 2 : 0]); }
+    for (let y = 6; y < 10; y++) { const v = [4, 6, 6, 7][y - 6]; s.rect(CX - v, y, v * 2 + 1, 1, (x) => (y === 6 || Math.abs(x - CX) === v ? OUTLINE : hash(x, y, seed) > 0.55 ? hairLit : hair)); }
+    s.rect(CX - 10, 10, 21, 2, BLACK_CAP[0]); s.rect(CX - 10, 10, 21, 1, BLACK_CAP[1]); s.rect(CX - 9, 12, 19, 1, skinDark);
+    for (let x = -4; x <= 4; x += 2) s.set(CX + x, 11, BLACK_CAP[2]);
+    s.rect(CX - 2, 4, 5, 1, 0xf1f6ff);
   } else puff(s, shift(front), hairPal, seed + 3, 0.5);
   if (look.style === 'spiky') {
     for (const [x, y] of [[-20, 13], [-19, 6], [-14, 1], [-7, 0], [0, 2]]) {
@@ -121,6 +131,7 @@ function bust(look: Look, seed: number) {
   // Scarf, then whatever is on the coat
   for (let y = 29; y < 33; y++) s.rect(CX - 8 + (y === 29 ? 1 : 0), y, 17 - (y === 29 ? 2 : 0), 1, (x) => y === 32 ? look.scarf[2] : x < CX - 3 && y < 31 ? look.scarf[1] : (x + y) % 6 === 0 ? look.scarf[2] : look.scarf[0]);
   if (look.front === 'emblem') { s.rect(CX + 9, 33, 2, 3, 0xffffff); s.rect(CX + 8, 34, 4, 1, 0xffffff); s.set(CX + 11, 32, 0xffffff); }
+  if (look.front === 'tee') for (let y = 33; y < H; y++) { s.rect(CX - 5, y, 11, 1, 0x232a58); s.set(CX - 6, y, coatLit); s.set(CX + 6, y, coatDark); }
   if (look.front === 'buttons') { s.rect(CX, 33, 1, H - 33, coatDark); s.set(CX + 1, 34, OUTLINE); }
   if (look.front === 'scribble') { s.line(CX - 9, 34, CX - 5, 35, OUTLINE); s.line(CX - 2, 35, CX + 1, 34, OUTLINE); s.line(CX + 4, 34, CX + 8, 35, OUTLINE); }
   if (look.front === 'splash') for (let i = 0; i < 16; i++) s.set(CX + 3 + hash(i, 1, 5) * 13, 33 + hash(i, 2, 5) * 4, look.scarf[i % 2]);

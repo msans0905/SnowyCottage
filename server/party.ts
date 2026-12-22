@@ -89,7 +89,7 @@ http.on('error', (e: NodeJS.ErrnoException) => {
   process.exit(1);
 });
 http.listen(PORT, () => {
-  console.log(`\n  SNOWY COTTAGE PARTY\n\n  You:      http://localhost:${PORT}\n  Friends:  ${address || 'no Wi-Fi found, connect and start again'}\n\n  Friends must be on the same Wi-Fi. Press Ctrl + C to stop.\n`);
+  console.log(`\n  MASS' COTTAGE PARTY\n\n  You:      http://localhost:${PORT}\n  Friends:  ${address || 'no Wi-Fi found, connect and start again'}\n\n  Friends must be on the same Wi-Fi. Press Ctrl + C to stop.\n`);
   if (process.platform === 'darwin' && !process.env.NO_OPEN) {
     spawn('open', [`http://localhost:${PORT}`], { stdio: 'ignore' }).on('error', () => {});
     // keeps the Mac from dozing off for as long as this runs

@@ -2,7 +2,7 @@ import type { SkinName } from './characters.ts';
 
 // Each character's ultimate, as data. All times are in frames, 60 to a second.
 
-export type UltKind = 'scissors' | 'huh' | 'hat' | 'rhino' | 'falcons' | 'slots' | 'hoops' | 'pen';
+export type UltKind = 'scissors' | 'huh' | 'hat' | 'rhino' | 'falcons' | 'slots' | 'hoops' | 'pen' | 'phone' | 'sling' | 'buddy' | 'skates';
 export interface Ult { kind: UltKind; cooldown: number }
 
 /** For testing. Give each character their own number later. */
@@ -14,7 +14,11 @@ export const ULTS: Partial<Record<SkinName, Ult>> = {
   Dan: { kind: 'hat', cooldown: TEST_COOLDOWN },
   Deez: { kind: 'rhino', cooldown: TEST_COOLDOWN },      // counted from when the rhino ends
   Gio: { kind: 'pen', cooldown: TEST_COOLDOWN },         // counted from when the boost ends
+  Jonathan: { kind: 'buddy', cooldown: TEST_COOLDOWN }, // counted from when Sienna leaves
+  JP: { kind: 'sling', cooldown: TEST_COOLDOWN },
+  Kai: { kind: 'phone', cooldown: TEST_COOLDOWN },       // counted from when he puts it away
   Mass: { kind: 'falcons', cooldown: TEST_COOLDOWN },
+  Plax: { kind: 'skates', cooldown: TEST_COOLDOWN },     // counted from when he takes them off
   Seb: { kind: 'hoops', cooldown: TEST_COOLDOWN },       // counted from when he changes back
   Jewca: { kind: 'slots', cooldown: TEST_COOLDOWN },     // counted from when the group buy ends
 };
@@ -27,6 +31,10 @@ export const ULT_FRAMES: Record<UltKind, { hit: number; over: number; total: num
   hoops: { hit: 22, over: 22, total: 26 },
   pen: { hit: 18, over: 18, total: 24 },
   rhino: { hit: 22, over: 22, total: 26 },
+  phone: { hit: 12, over: 12, total: 16 },
+  sling: { hit: 8, over: 22, total: 24 },                // arms out from hit, holding on at over
+  buddy: { hit: 14, over: 14, total: 20 },
+  skates: { hit: 12, over: 12, total: 16 },
   falcons: { hit: 14, over: 14, total: 30 },
   slots: { hit: 6, over: 26, total: 30 },                // only the lever. The reel carries on, see REEL
 };
@@ -76,3 +84,31 @@ export const DUNK = { rise: 16, up: 300, forward: 190, fall: 520, over: 5 };
 
 /** Gio's pen: how long his boost lasts, its speed, and how close he must pass. Then, all counted from being passed: how long they puff, are slowed (to share) and see a blur. */
 export const PEN = { time: 360, pace: 1.35, reach: 6, puff: 180, slow: 300, share: 0.4, haze: 600 };
+
+/**
+ * Kai watching his phone, for time. Anyone within reach to either side and tall above or below cannot look away, and drifts
+ * towards him at pull pixels a second on top of their own running, which is 138. They stop gap away from him.
+ */
+export const PHONE = { time: 360, reach: 80, tall: 60, pull: 50, gap: 13 };
+
+/**
+ * JP's slingshot. He grabs the nearest two ahead within reach, about as far as his screen shows, and no more than tall above or below.
+ * They come back by share of how far ahead they were, never more than back, and he lands between them. haul is how long that takes.
+ * stretch is how much further they can run before his arms let go, stun how long they need to recover, and after his speed as he lands.
+ * With nobody to grab he only waits miss. All distances are pixels.
+ */
+export const SLING = { reach: 240, tall: 140, back: 90, share: 0.6, stretch: 60, haul: 28, stun: 24, after: 100, miss: 60, apart: 16 };
+
+/**
+ * Sienna, for time. pace is how much faster it makes Jonathan, and how fast she fights; catchUp is her speed when she has dropped behind.
+ * She stays behind him by that many pixels, goes for the nearest rival within reach (a little further than Kai's phone) and tall, and is brought
+ * back to him from leash away, which is about the edge of his screen. back is how long she takes to return from anything, guard how long she is safe then.
+ * close is where she stops walking up to them, fist where she swings, rest the wait between punches.
+ */
+export const BUDDY = { time: 720, pace: 1.15, catchUp: 1.4, behind: 26, reach: 110, tall: 70, leash: 200, back: 18, guard: 20, close: 12, fist: 24, rest: 55 };
+
+/**
+ * Plax on skates, for time. pace is speed compared with running. grip is like ICE in physics.ts: he slides on after letting go, further than
+ * boots do on ice because he is faster, but pushes off and turns as well as boots do on firm ground. Whatever he skates over is ice from then on.
+ */
+export const SKATES = { time: 360, pace: 1.5, grip: { push: 1, stop: 0.45 } };

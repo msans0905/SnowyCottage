@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ANNOUNCED, FINALE, newFinale, stepFinale } from '../src/finale.ts';
+import { ANNOUNCED, FINALE, announcement, newFinale, stepFinale } from '../src/finale.ts';
 import { NO_INPUT, createPlayer, step } from '../src/physics.ts';
 import { cameLast, noTally, onFire, scoreLast, scoreRace, stinks, type Tally } from '../src/tally.ts';
 import { createWorld } from '../src/world.ts';
@@ -26,6 +26,25 @@ test('a shared win takes both in', () => {
   const f = newFinale(race([1, 1, 3]));
   for (let i = 0; i < FINALE.enter; i++) stepFinale(f);
   assert.deepEqual(f.where, ['inside', 'inside']); assert.ok(!f.open);
+});
+
+/** Jonathan home in this place, with Sienna or without, and Kai in the other. */
+const homeWith = (place: number, buddy: number) => { const w = createWorld(['Kai', 'Jonathan'], false); [3 - place, place].forEach((n, i) => Object.assign(w.fighters[i], { place: n, finished: true })); w.fighters[1].buddy = buddy; return w; };
+
+test('Jonathan and Sienna go in together if he wins with her beside him', () => {
+  const f = newFinale(homeWith(1, 200)), [j, s] = f.world.fighters; let together = 0;
+  assert.deepEqual(f.world.fighters.map((p) => p.character), ['Jonathan', 'Sienna', 'Kai']); assert.deepEqual(announcement(f), ['Jonathan and Sienna', 'entered the cottage!']); assert.ok(j.buddy, 'still in his suit');
+  for (let i = 0, x = [j.x, s.x], y = [j.y, s.y]; i < FINALE.enter; i++) {
+    stepFinale(f); [j, s].forEach((p, k) => assert.ok(Math.abs(p.x - x[k]) < 4 && Math.abs(p.y - y[k]) < 4, 'no jumps')); x = [j.x, s.x]; y = [j.y, s.y];
+    if (j.finished && s.finished) { together++; assert.ok(j.x - s.x > 14, 'side by side'); }
+    if (f.where.includes('doorway')) assert.ok(f.open);
+  }
+  assert.ok(together > 20, `${together}`); assert.deepEqual(f.where, ['inside', 'inside']); assert.ok(!f.open);
+});
+
+test('without her he goes in alone, and if someone else wins she cheers outside with him', () => {
+  const alone = newFinale(homeWith(1, 0)); assert.deepEqual(alone.goers, ['Jonathan']); assert.equal(alone.world.fighters.length, 2); assert.deepEqual(announcement(alone), ['Jonathan', 'has entered the cottage!']);
+  const second = newFinale(homeWith(2, 200)); assert.deepEqual(second.goers, ['Kai']); assert.deepEqual(second.world.fighters.map((p) => [p.character, p.finished]), [['Kai', false], ['Jonathan', true], ['Sienna', true]]);
 });
 
 test('a streak is broken by losing, not by sitting out', () => {

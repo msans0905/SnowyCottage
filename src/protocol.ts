@@ -1,6 +1,7 @@
-import type { CharacterName } from './characters.ts';
+import { ROSTER, type CharacterName } from './characters.ts';
 import type { Hit } from './combat.ts';
 import type { Projectile } from './projectiles.ts';
+import type { Sheet } from './ice.ts';
 import type { Falcon } from './specials.ts';
 import type { Break } from './platforms.ts';
 import { NO_INPUT, createPlayer, type Input, type Player } from './physics.ts';
@@ -11,7 +12,8 @@ import { createWorld, type World } from './world.ts';
 // What the host and the players' devices say to each other. Shared by both.
 
 export const PATH = '/party';
-export const MAX_PLAYERS = 11;   // the host and ten friends
+/** One for every racer there is, so there is always somebody for everyone to be. It grows with the roster. */
+export const MAX_PLAYERS = ROSTER.filter((r) => r !== 'Dev').length;   // DEV: he is not counted
 /** Close code: the same player connected again somewhere else, so do not reconnect. */
 export const REPLACED = 4001;
 export const FULL = 4002;
@@ -43,9 +45,11 @@ export interface Lobby {
 export interface Snapshot {
   t: 'snap'; r: number;
   count: number;                  // steps left of the countdown
+  end: number;                    // steps left of the pause before the race ends, or 0 before that
   f: unknown[][]; p: [number, number, number][]; j: Projectile[]; k: Falcon[];
   c: number[];                    // how long each shop is shut
   seed: number; sky: Sky; w: Storm;
+  ice: Sheet[];                   // what Plax has frozen
   a: number[];                    // last input used from each racer
   hits: Hit[]; breaks: Break[];   // since the snapshot before
 }
@@ -72,6 +76,6 @@ export function unpackWorld(s: Snapshot): World {
   const w = createWorld([], false, s.seed);   // the seed says which platforms this race has
   w.fighters = s.f.map(unpackFighter);
   for (const [i, b, d] of s.p) { w.platforms.broken[i] = b; w.platforms.damage[i] = d; }
-  w.projectiles = s.j; w.falcons = s.k; w.shut = s.c; w.sky = s.sky; w.storm = s.w;
+  w.projectiles = s.j; w.falcons = s.k; w.shut = s.c; w.sky = s.sky; w.storm = s.w; w.ice = s.ice;
   return w;
 }

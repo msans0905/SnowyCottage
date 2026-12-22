@@ -57,6 +57,18 @@ export class Speakers {
 
   private weather: { name: SoundName; until: number; gain: GainNode; source: AudioBufferSourceNode } | null = null;
 
+  private rolls = 0;
+
+  /** Thunder rolling round the hills all through a storm, besides the strikes themselves. Call every frame. */
+  rumble(storm: boolean) {
+    const now = this.ctx?.currentTime ?? 0;
+    if (!storm) { this.rolls = 0; return; }
+    if (!this.rolls) this.rolls = now + 1.5;
+    if (now < this.rolls) return;
+    this.rolls = now + 5 + Math.random() * 5;
+    this.play((['weather/rolling-1', 'weather/rolling-2', 'weather/rolling-3'] as const)[Math.floor(Math.random() * 3)], 0.6 + Math.random() * 0.4, Math.random() * 1.2 - 0.6);
+  }
+
   /** Keeps one long sound going, each copy fading into the next. Call every frame. */
   ambience(name: SoundName | null) {
     const { ctx, out, weather } = this, FADE = 0.8, wanted = this.on && !document.hidden ? name : null;
@@ -77,9 +89,9 @@ export class Speakers {
   reset() { this.listener.reset(); }
 
   /** Once per step: play whatever just happened, quieter with distance. */
-  follow(world: World, me: number, count = 0) {
+  follow(world: World, me: number, count = 0, end = 0) {
     const from = world.fighters[me].x;
-    for (const { name, x } of this.listener.hear(world, me, (i) => PLATFORMS[i].x + PLATFORMS[i].w / 2, count)) {
+    for (const { name, x } of this.listener.hear(world, me, (i) => PLATFORMS[i].x + PLATFORMS[i].w / 2, count, end)) {
       const d = x - from, near = Math.min(1, (FAR - Math.abs(d)) / (FAR - NEAR));
       this.play(name, near * near * Math.sign(near), d / 300);
     }

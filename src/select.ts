@@ -3,7 +3,8 @@ import { ROSTER } from './characters.ts';
 // Where the character cards sit and how the choice moves. No drawing here.
 
 export const CARD_W = 52, CARD_H = 50;
-const COLS = 6, GAP_X = 4, GAP_Y = 5;
+/** Never more than two rows, so they fit the smallest screen. */
+const COLS = Math.max(6, Math.ceil(ROSTER.length / 2)), GAP_X = COLS > 6 ? 2 : 4, GAP_Y = 5;
 const ROWS = Math.ceil(ROSTER.length / COLS);
 const GRID_H = ROWS * CARD_H + (ROWS - 1) * GAP_Y;
 const TITLE = 24;

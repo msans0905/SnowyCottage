@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { COUNTDOWN, LAST_CALL, Room, type Member } from '../server/room.ts';
 import { ROSTER } from '../src/characters.ts';
-import { GOAL_X } from '../src/level.ts';
+import { groundAt, GOAL_X } from '../src/level.ts';
 import { NO_INPUT, createPlayer, type Input } from '../src/physics.ts';
 import { Predictor } from '../src/predict.ts';
-import { FINALE_TIME } from '../src/finale.ts';
+import { CLOSING, FINALE_TIME } from '../src/finale.ts';
 import { MAX_PLAYERS, fromBits, packFighter, toBits, unpackFighter, type Lobby, type ToPlayer } from '../src/protocol.ts';
 
 Room.sky = () => FAIR;
@@ -51,10 +51,10 @@ test('fighters and buttons survive the trip', () => {
   for (let n = 0; n < 128; n++) assert.equal(toBits(fromBits(n)), n);
 });
 
-test('the host and ten friends can join with different racers, a twelfth person cannot, and nobody can take a taken racer', () => {
+test('one person can join for every racer, each a different one, nobody more, and nobody can take a taken racer', () => {
   const room = new Room(), all = Array.from({ length: MAX_PLAYERS }, (_, i) => new Device(room, `p${i}`));
-  assert.equal(new Set(room.members.map((m) => m.racer)).size, 11);
-  assert.ok(ROSTER.length >= MAX_PLAYERS);
+  assert.equal(new Set(room.members.map((m) => m.racer)).size, MAX_PLAYERS);
+  assert.deepEqual(room.members.map((m) => m.racer), ROSTER.filter((r) => r !== 'Dev')); assert.equal(MAX_PLAYERS, 12);
   assert.equal(room.join('one too many', false, () => {}), null);
   room.leave(all[3].member);
   const free = all[3].member.racer, wanted = all[1].member.racer;
@@ -83,11 +83,12 @@ test('nonsense from the network is ignored', () => {
   assert.ok(Number.isFinite(room.world!.fighters[0].x));
 });
 
-test('eleven laggy devices race: own moves show at once, and all agree with the host after letting go', () => {
+test('a full party of laggy devices race: own moves show at once, and all agree with the host after letting go', () => {
   const room = new Room(), all = Array.from({ length: MAX_PLAYERS }, (_, i) => new Device(room, `p${i}`, i % 4));
   start(all[0]);
   let hits = 0;
-  for (let f = 0; f < 2000; f++) { all.forEach((d, i) => d.step(f < 1700 ? mash(i, f) : NO_INPUT)); room.tick(); hits += room.world!.hits.length; }
+  // long enough at the end for anyone bleeding, 10 seconds, to be out and back
+  for (let f = 0; f < 2600; f++) { all.forEach((d, i) => d.step(f < 1700 ? mash(i, f) : NO_INPUT)); room.tick(); hits += room.world!.hits.length; }
   assert.ok(hits > 5);
   // devices run a little ahead of the host, so compare once everyone has landed and stopped
   assert.ok(room.world!.fighters.every((p) => p.grounded && !p.vx));
@@ -128,6 +129,9 @@ test('dropping out leaves the racer standing, and coming back gives the same one
   assert.equal(late.lobby.slot, -1);
 });
 
+/** The 3, 2, 1 once everyone is home. */
+const closeRace = (room: Room) => { for (let f = 0; f < CLOSING + 1; f++) room.tick(); };
+
 test('places are given in order, and the race ends when all are home or time runs out', () => {
   const room = new Room(), a = new Device(room, 'a'); new Device(room, 'b');
   start(a);
@@ -135,7 +139,7 @@ test('places are given in order, and the race ends when all are home or time run
   const [one, two] = room.world!.fighters, home = (p: typeof one) => Object.assign(p, { x: GOAL_X, y: 60 });
   home(two); room.tick(); room.tick();
   assert.ok(two.place === 1 && !one.place && room.phase === 'race');
-  home(one); room.tick(); room.tick();
+  home(one); room.tick(); room.tick(); assert.ok((room.phase as string) === 'race'); closeRace(room);
   assert.ok(one.place === 2 && (room.phase as string) === 'over');
   a.say({ t: 'lobby' }); assert.equal(room.phase, 'lobby');
 
@@ -151,7 +155,7 @@ test('each win is counted for the character, once a race, and kept for the whole
   const race = (winner: number, whole = true) => {
     start(a); for (let f = 0; f <= COUNTDOWN; f++) room.tick();
     const { fighters } = room.world!, home = (i: number) => { Object.assign(fighters[i], { x: GOAL_X, y: 60 }); room.tick(); room.tick(); };
-    home(winner); if (whole) { home(1 - winner); assert.equal(room.phase, 'over'); a.pump(); assert.deepEqual(a.lobby.wins, room.tally.wins); }
+    home(winner); if (whole) { home(1 - winner); closeRace(room); assert.equal(room.phase, 'over'); a.pump(); assert.deepEqual(a.lobby.wins, room.tally.wins); }
     for (let f = 0; f < 30; f++) room.tick();
     a.say({ t: 'lobby' }); a.pump(); b.pump();
   };
@@ -179,7 +183,8 @@ test('after the finale everyone is back choosing, with nobody locked in', () => 
   const room = new Room(), a = new Device(room, 'a'); new Device(room, 'b');
   start(a); for (let f = 0; f <= COUNTDOWN; f++) room.tick();
   for (const p of room.world!.fighters) Object.assign(p, { x: GOAL_X, y: 60 });
-  room.tick(); room.tick(); assert.equal(room.phase, 'over');
+  while (room.phase === 'race') room.tick();
+  assert.equal(room.phase, 'over');
   for (let f = 0; f < FINALE_TIME - 5; f++) room.tick();
   assert.equal(room.phase, 'over');
   for (let f = 0; f < 10; f++) room.tick();
@@ -205,6 +210,7 @@ test('whoever comes last is marked for everyone, and starts the next race smelli
     start(a); for (let f = 0; f <= COUNTDOWN; f++) room.tick();
     a.pump(); const smell = [room.world!, a.race!.world].map((w) => w.fighters.map((f) => f.losses)); assert.deepEqual(smell[0], smell[1]);
     for (const i of finish ? [winner, 1 - winner] : [winner]) { Object.assign(room.world!.fighters[i], { x: GOAL_X, y: 60 }); room.tick(); room.tick(); }
+    if (finish) closeRace(room);
     a.say({ t: 'lobby' }); a.pump(); b.pump(); return smell[0];
   };
   assert.deepEqual(race(0), [0, 0]); assert.deepEqual(a.lobby.losses, { [two]: 1 }); assert.deepEqual(b.lobby.losses, { [two]: 1 });
@@ -221,4 +227,17 @@ test('only whoever is on the host computer can pick the dev racer, who flies to 
   stepWorld(w, [{ ...NO_INPUT, ult: true }]); assert.ok(p.flying);
   while (!p.finished && n++ < 60 * 8) stepWorld(w, [{ ...NO_INPUT, right: true }]);
   assert.ok(p.finished && !p.flying && n < 60 * 7, `${n}`); for (let i = 0; i < 120; i++) stepWorld(w, []); assert.ok(p.grounded);
+});
+
+test('a race ends 3 seconds after everyone is home, or when the time runs out', () => {
+  const ends = (both: boolean) => {
+    const room = new Room(), a = new Device(room, 'a', 0, true), b = new Device(room, 'b'), seen: number[] = []; start(a);
+    for (let i = 0; i < COUNTDOWN + 5; i++) { a.step(NO_INPUT); b.step(NO_INPUT); room.tick(); }
+    for (const p of room.world!.fighters.slice(0, both ? 2 : 1)) Object.assign(p, { x: GOAL_X + 5, y: groundAt(GOAL_X + 5) });
+    let n = 0; while (room.phase === 'race' && n++ < LAST_CALL + 50) { room.tick(); a.step(NO_INPUT); const s = Math.ceil(a.race!.end / 60); if (s !== seen.at(-1)) seen.push(s); }
+    for (let i = 0; i < 4; i++) { room.tick(); a.step(NO_INPUT); } assert.equal(a.race!.end, 0);
+    return { n, seen: seen.filter(Boolean) };
+  };
+  const home = ends(true), late = ends(false);
+  assert.deepEqual(home.seen, [3, 2, 1]); assert.deepEqual(late.seen, [3, 2, 1]); assert.ok(home.n >= CLOSING && home.n < CLOSING + 5, `${home.n}`); assert.ok(Math.abs(late.n - LAST_CALL) < 5, `${late.n}`);
 });

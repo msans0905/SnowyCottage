@@ -360,6 +360,42 @@ function squatter(coat: readonly number[], hat: number, paper: boolean, left: bo
   return done(s, base);
 }
 
+const LITTLE_M = ['####.', '#.#.#', '#.#.#', '#.#.#'];
+const LOGO = ['####...#...####..#.##', '#.#.#.#.#..#.#.#.##..', '#.#.#..#...#.#.#...#.', '#.#.#.#.##.#.#.#..##.', '#.#.#..#.#.#.#.#.....'];
+
+/** The yellow M&M, a bit taller than a racer, holding up his tray, with a few others in the snow at his feet. */
+function statue(): Sprite {
+  const s = new Surface(46, 54), base = 49, cx = 22, YELLOW = [0xffee9a, 0xffdc50, 0xf8c832, 0xe0a428, 0xb87a24], SKIN = [0xf8c8a0, 0xe8a880, 0xc48264], INK = 0x2a2140;
+  // a stone to stand on, then legs and shoes
+  s.rect(cx - 12, base - 3, 25, 4, stone(COOL_STONE, 9, 4, 8)); s.rect(cx - 12, base - 3, 25, 1, COOL_STONE[4]);
+  for (const [x, c] of [[cx - 5, SKIN[0]], [cx + 3, SKIN[1]]]) { s.rect(x, base - 10, 3, 5, c); s.rect(x + 2, base - 10, 1, 5, SKIN[2]); s.rect(x - 1, base - 5, 5, 2, 0xffffff); s.rect(x - 1, base - 4, 5, 1, 0xb4c0e0); }
+  // arms, up to the tray
+  for (const d of [-1, 1]) {
+    const c = SKIN[d < 0 ? 0 : 1];
+    s.line(cx + d * 8, base - 18, cx + d * 12, base - 22, c, 2); s.rect(cx + d * 12 - (d < 0 ? 1 : 0), base - 30, 2, 9, c); s.rect(cx + d * 12 + (d < 0 ? 0 : 1), base - 30, 1, 9, SKIN[2]);
+    s.rect(cx + d * 12 - 2 + (d < 0 ? 0 : 1), base - 33, 4, 4, 0xffffff); s.rect(cx + d * 12 + (d < 0 ? 1 : 2), base - 32, 1, 3, 0xb4c0e0);
+  }
+  // the body: an egg, glossy, lit from the top left
+  for (let y = -11; y <= 9; y++) {
+    const n = 9.4 * Math.sqrt(Math.max(0, 1 - (y / (y < 0 ? 11.4 : 9.6)) ** 2));
+    for (let x = Math.round(-n); x <= n; x++) s.set(cx + x, base - 19 + y, pick(YELLOW, clamp(0.32 + x / 21 + y / 34 + (x > n - 2 ? 0.2 : 0))));
+  }
+  s.rect(cx - 6, base - 25, 1, 3, YELLOW[0]);
+  // brows, sleepy eyes, one-sided grin
+  for (const x of [cx - 5, cx + 1]) { s.rect(x, base - 28, 4, 1, INK); s.rect(x, base - 26, 5, 1, YELLOW[4]); s.rect(x, base - 25, 5, 3, 0xffffff); s.rect(x + 1, base - 22, 3, 1, 0xd8e4fa); s.rect(x + 2, base - 25, 2, 2, INK); }
+  s.set(cx - 6, base - 20, INK); s.rect(cx - 5, base - 19, 2, 1, INK); s.rect(cx - 3, base - 18, 8, 1, INK); s.rect(cx + 5, base - 19, 1, 1, INK); s.rect(cx + 6, base - 20, 1, 1, INK); s.rect(cx - 1, base - 17, 5, 1, INK); s.rect(cx + 1, base - 17, 3, 1, 0xe85f96);
+  LITTLE_M.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '#') s.set(cx - 2 + i, base - 15 + j, 0xffffff); }));
+  // the tray, wider at the top, with the name on it and fresh snow in it
+  const top = base - 41;
+  for (let y = 0; y < 9; y++) { const n = 17 - (y >> 2); s.rect(cx - n, top + y, n * 2 + 1, 1, (x) => (y === 0 ? YELLOW[0] : y === 8 ? YELLOW[4] : YELLOW[x > cx + 11 ? 3 : x > cx - 14 ? 2 : 1])); }
+  LOGO.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '#') s.set(cx - 10 + i, top + 2 + j, 0x5b2f2c); }));
+  snowCap(s, cx - 18, cx + 19, top - 2, 2, 33);
+  // the others
+  for (const [x, c, d] of [[-17, 0x33a05a, 0x1f6c42], [15, 0xd0413c, 0x96283a], [20, 0x4674b8, 0x2a4f92]]) { s.rect(cx + x - 1, base - 4, 3, 5, c); s.rect(cx + x - 2, base - 3, 5, 3, c); s.rect(cx + x - 1, base, 3, 1, d); s.set(cx + x + 2, base - 1, d); s.set(cx + x - 1, base - 3, 0xffffff); }
+  snowCap(s, 1, 45, base + 2, 3, 35);
+  return { ...done(s, base, undefined, [{ x: 0, y: -22, r: 30 }]), ox: cx };
+}
+
 function stall(a: number, seed: number): Sprite {
   const s = new Surface(74, 70), g = new Surface(74, 70), base = 64, top = base - STALL_UP;
   s.rect(10, top + 12, 54, 26, (x, y) => mix(planks(WOOD, seed, 5)(x, y), 0x1d1a38, 0.45));
@@ -391,7 +427,7 @@ export const PROP_ART: Record<PropKind, (seed: number) => Sprite> = {
   pine: (n) => pine(78 + Math.round(hash(n, 7) * 22), n),
   pineTall: (n) => pine(118 + Math.round(hash(n, 7) * 34), n),
   squatRed: () => squatter([0xd8604c, 0xc7463c, 0x8f2d35], 0x33725f, true, false), squatBlue: () => squatter([0x4674b8, 0x315899, 0x26427a], 0xdb8a33, false, true),
-  massCottage, finish: finishArch,
+  massCottage, finish: finishArch, statue,
   stallRed: () => stall(0xc7463c, 1), stallGreen: () => stall(0x3b8068, 2), stallBlue: () => stall(0x3b64a8, 3),
 };
 

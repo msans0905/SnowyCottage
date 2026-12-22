@@ -1,4 +1,4 @@
-# Snowy Cottage: how to start it
+# Mass' Cottage: how to start it
 
 Open the **Terminal** app and paste the command you need. Both always run the newest version.
 

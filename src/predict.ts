@@ -16,6 +16,7 @@ const FAR = 60;
 export class Predictor {
   world: World;
   count: number;
+  end: number;
   readonly race: number;
   readonly me: number;
   private seq = 0;
@@ -26,13 +27,13 @@ export class Predictor {
   private breaks: Break[] = [];
 
   constructor(first: Snapshot, me: number) {
-    this.world = unpackWorld(first); this.count = first.count; this.race = first.r; this.me = me;
+    this.world = unpackWorld(first); this.count = first.count; this.end = first.end; this.race = first.r; this.me = me;
     this.slip = this.world.fighters.map(() => ({ x: 0, y: 0 }));
   }
 
   accept(s: Snapshot) {
     const before = this.world.fighters;
-    this.world = unpackWorld(s); this.count = s.count;
+    this.world = unpackWorld(s); this.count = s.count; this.end = s.end;
     this.hits.push(...s.hits); this.breaks.push(...s.breaks);
     this.pending = this.pending.filter((i) => i.s > s.a[this.me]);
     for (const i of this.pending) this.advance(i.b);

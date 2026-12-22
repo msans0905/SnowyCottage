@@ -3,7 +3,7 @@
 
 /** Colours run base, lit, dark. */
 export type Tone = readonly [base: number, lit: number, dark: number];
-export type HairStyle = 'curly' | 'long' | 'swept' | 'mop' | 'spiky' | 'cap' | 'fringe' | 'messy' | 'sack';
+export type HairStyle = 'curly' | 'long' | 'swept' | 'mop' | 'spiky' | 'cap' | 'fringe' | 'messy' | 'backcap' | 'flowing' | 'beanie' | 'sack';
 
 export interface Look {
   skin: Tone;
@@ -19,9 +19,13 @@ export interface Look {
   beard?: 'stubble' | 'goatee' | 'full';
   grin?: boolean;
   /** What is on the front of the coat. */
-  front?: 'emblem' | 'stripes' | 'scribble' | 'splash' | 'buttons' | 'tie' | 'target';
+  front?: 'emblem' | 'stripes' | 'scribble' | 'splash' | 'buttons' | 'tie' | 'tee' | 'suit' | 'jersey' | 'target';
   /** The cap is a police cap. */
   uniform?: boolean;
+  /** A dress instead of a coat and scarf. coat is its colour, trim the shoes. */
+  dress?: boolean;
+  /** Dressed up: no scarf or gloves, and black shoes. */
+  smart?: boolean;
   /** A long, pointed face. */
   pointed?: boolean;
 }
@@ -75,6 +79,10 @@ export const CHARACTERS = {
     skin: [0xf0c09c, 0xfed6b4, 0xcc8a70], hair: DARK_HAIR, style: 'fringe', beard: 'full', front: 'buttons',
     coat: GREY, trim: FUR, scarf: [0xf5bd3f, 0xffdc78, 0xcd8a2c], legs: [0x65302a, 0x7f3f2e, 0x4a2226],
   },
+  Plax: {
+    skin: [0xf0b294, 0xffd0b4, 0xcc8270], hair: [0x7a4a30, 0xa87048, 0x54301f], style: 'backcap', grin: true, front: 'tee',
+    coat: [0x46506e, 0x62708f, 0x323a56], trim: [0x4cc8e8, 0x9ceaff, 0x2c8cb8], scarf: [0x4cc8e8, 0x9ceaff, 0x2c8cb8], legs: NAVY,
+  },
   Seb: {
     skin: [0xe6b088, 0xf6c8a0, 0xbe7e60], hair: BLACK_HAIR, style: 'messy', glasses: 0x2a2140, front: 'buttons',
     coat: WHITE, trim: [0xf08a2c, 0xffb050, 0xb85c28], scarf: [0xf08a2c, 0xffb050, 0xb85c28], legs: NAVY,
@@ -95,6 +103,22 @@ const DUMMY: Look = {
   coat: [0xb07a4a, 0xc89459, 0x774c33], trim: [0xf0b13f, 0xffd978, 0xb9642c], scarf: [0x86382c, 0x9f4a35, 0x4f1f24], legs: [0x94623d, 0xb07a4a, 0x5b3a2c],
 };
 
+/** Jonathan's buddy. She races beside him and is never on the select screen, so she takes nobody's place in a party. */
+const SIENNA: Look = {
+  skin: [0xf2bc98, 0xffd8b8, 0xcc8a6e], hair: [0x5a3a35, 0x865a48, 0x3e2730], style: 'flowing', grin: true, dress: true,
+  coat: [0xd0413c, 0xea6350, 0x96283a], trim: [0x34304e, 0x524c72, 0x221e38], scarf: [0xd0413c, 0xea6350, 0x96283a], legs: [0xf2bc98, 0xffd8b8, 0xcc8a6e],
+};
+
+/** What some racers change into while their ultimate lasts. Only looks. */
+export type Outfit = 'suit' | 'jersey';
+const CHARCOAL: Tone = [0x34304e, 0x524c72, 0x221e38];
+export const OUTFITS: Record<Outfit, Partial<Look>> = {
+  /** Jonathan, with Sienna: a classic suit and a red tie. */
+  suit: { coat: CHARCOAL, trim: CHARCOAL, legs: CHARCOAL, scarf: [0xd0413c, 0xea6350, 0x96283a], front: 'suit', smart: true },
+  /** Mass, with falcons about: a red Falcons jersey, and a brown beanie with a beige pattern. */
+  jersey: { coat: [0xb82c3c, 0xdc4c4c, 0x842238], trim: CHARCOAL, front: 'jersey', style: 'beanie' },
+};
+
 /** Behind the counter in every shop, for now. Only drawn, never in the race. */
 const KEEPER: Look = {
   skin: [0xeab48a, 0xf8cca4, 0xc48264], hair: GREY, style: 'swept', beard: 'full', grin: true, front: 'buttons',
@@ -108,6 +132,6 @@ const OFFICER: Look = {
 };
 
 /** Anything that can be drawn as a fighter. */
-export type SkinName = CharacterName | 'Dummy' | 'Keeper' | 'Officer';
-export const SKINS: SkinName[] = [...ROSTER, 'Dummy', 'Keeper', 'Officer'];
-export const lookOf = (name: SkinName): Look => (name === 'Dummy' ? DUMMY : name === 'Keeper' ? KEEPER : name === 'Officer' ? OFFICER : CHARACTERS[name]);
+export type SkinName = CharacterName | 'Sienna' | 'Dummy' | 'Keeper' | 'Officer';
+export const SKINS: SkinName[] = [...ROSTER, 'Sienna', 'Dummy', 'Keeper', 'Officer'];
+export const lookOf = (name: SkinName): Look => (name === 'Sienna' ? SIENNA : name === 'Dummy' ? DUMMY : name === 'Keeper' ? KEEPER : name === 'Officer' ? OFFICER : CHARACTERS[name]);

@@ -1,4 +1,6 @@
-# Snowy Cottage
+# Mass' Cottage
+
+The game is called **Mass' Cottage**, spelt like that. It was Snowy Cottage, and the folder, repo and package still are.
 
 A brawl platformer. Players race through a snowy village and fight along the way. **The goal is to reach the end first.**
 
@@ -9,17 +11,21 @@ Two rules decide most questions:
 
 ## Status
 
-Built: a character select screen with eleven racers, one map in six zones, racers who can run, double jump, drop through ledges, dash, punch, charge a punch (red, then purple), down smash and finish at Mass's cottage, a training dummy near the start, pits with a 1 second respawn, ice ledges and bridge sections that break and grow back, a timer and touch controls.
+Built: a character select screen with twelve racers, one map in six zones, racers who can run, double jump, drop through ledges, dash, punch, charge a punch (red, then purple), down smash and finish at Mass's cottage, two training dummies near the start, pits with a 1 second respawn, ice ledges and bridge sections that break and grow back, a timer and touch controls.
 
-Also built: Wi-Fi parties for the host and ten friends, with a lobby, countdown, places and results.
+Also built: Wi-Fi parties for one person per racer, with a lobby, countdown, places and results.
 
-Also built: ultimates on Shift for eight racers, with a 5 second cooldown for testing (`TEST_COOLDOWN`). The other three have none yet, and Shift does nothing for them.
+Also built: ultimates on Shift for all twelve racers, with a 5 second cooldown for testing (`TEST_COOLDOWN`).
 
 - **Aidan, scissors:** cuts the victim's hair for the rest of the race and starts 10 seconds of bleeding. They get slower until they are out. Standing still on any ground for 1 full second stops it.
 - **Brad, Huh:** flies level through every racer until it meets a wall or something breakable. Swaps left with right and up with down for 5 seconds.
 - **Dan, HATarang:** flies about half a screen and returns. Stuns for 1.5 seconds. The third racer hit breaks it, and the hat returns when the cooldown ends.
 - **Deez, rhino:** 5 seconds at 1.35 times running speed. Nothing but pits and falcons can stop it. Stuns whoever it touches for 1 second and throws them behind it. Same hit box as before.
-- **Mass, falcons:** 1 to 5, evenly likely, never more than 60% of the players. They hover for 1 second in everyone's sky, then each takes a different racer at random, for one respawn. Each has a 2.5% chance of taking Mass instead.
+- **Jonathan, Sienna:** he whistles and Sienna comes for 12 seconds (`BUDDY`, rules in `src/buddy.ts`). Meanwhile he wears a classic suit with a red tie and no scarf, and he runs 1.15 times as fast. She follows a little behind him and goes for the nearest rival within 110 px, keeping them as her target, even out of range, until someone else is nearer. Lost in any way, she is back beside him in 18 steps, and so is she when 200 px from him, about the edge of his screen. His going into a pit does not end it. If he finishes while she is there, she stays beside him without fighting, and if he has won they go into the cottage together (`goers` in `src/finale.ts`). She is a `Player` with `follows` set, in `World.fighters` from the start and `gone` until called, so she is hit, stunned and frozen like anyone, but **she is never a player**: not in `ROSTER` or `MAX_PLAYERS`, never finishes, takes no place, buys nothing, and falcons, JP and the group buy ignore her. Anything new that counts or picks players must skip `follows >= 0`. She and Jonathan cannot hurt each other (`together`), and she cannot break platforms.
+- **JP, Slingshot:** his arms stretch to the nearest two ahead (`SLING`, 240 px), whichever way he faces. They come back 60% of how far ahead they were, 90 px at most, and he lands between them. All three move along set arcs (`haul`, in `physics.ts`), never into a pit. One ahead: he lands just past them. Nobody: 1 second until he can try again.
+- **Kai, Tough Phone Watching:** 6 seconds (`PHONE`) looking down at his phone. He cannot dash, and everything else is as usual except snowballs. Everyone within 80 px to either side has to face him (`stare`) and drifts towards him at 50 px a second on top of their own movement (`drawn`), so they can fight it or use it. It respects `guard`. Because of `stare`, a dash goes by `dashWay`, never `facing`.
+- **Plax, skates:** 6 seconds (`SKATES`) at 1.5 times running speed on anything. He slides on after letting go but turns as well as boots on firm ground, and a dash loses no speed as it ends. Every platform and stretch of road he touches is ice for the rest of the race (`World.ice`, rules in `src/ice.ts`), for everyone, with exactly the grip of ice in the snow (`ICE`) and no extra speed. Ice on a platform goes when the platform breaks. Unlike the ice in the snow it may lie right up to a pit.
+- **Mass, falcons:** from pressing Shift until the last bird has gone he wears a red Falcons jersey and a brown beanie with a beige pattern (`OUTFITS`, only looks, as is Jonathan's suit). 1 to 5, evenly likely, never more than 60% of the players. They hover for 1 second in everyone's sky, then each takes a different racer at random, for one respawn. Each has a 2.5% chance of taking Mass instead.
 - **Jewca, group buy:** stands still for half a second to pull the lever, then moves freely while the reel turns on every screen. A hit at the lever stops it. The symbol, 1 to 5, is how many people can be drawn in by running past them within 10 seconds. Each of those freezes for their own half-second pull, moves while their reel turns, seen only by them, then is slowed by what they roll (`DEBT`). The fifth symbol comes up 7.5% of the time and the other four evenly. It differs by reel: on Jewca's it is the **max win** (the 1000X bauble: 5 people and 3 seconds of invincibility), on anyone else's it is the **min win** (IKF: slowed like a 4, then out). IKF must never show on Jewca's reel. The coins round Jewca are the people still to be drawn in.
 
 Also built: a sound effect for every action and ultimate, as files in `sounds/`. N turns them off. The current ones are placeholders the user expects to change, perhaps from reference recordings.
@@ -32,9 +38,9 @@ Also built: the finish. `GOAL_X` is the line, under an arch in front of Mass's c
 
 Also built: a scoreboard after each race, before the offer to play again. First place adds a mark to the character, not the person. The host keeps the tally (`Room.tally`) until it stops, and solo play keeps its own in `sessionStorage`.
 
-Also built: what follows a race (`src/finale.ts`): 110 steps of result, then every screen shows the winner walking into the cottage and "(name) has entered the cottage!", then the scoreboard, then choosing again. It is a separate `World` posed for show, so nothing in it is raced. The host moves everyone on after `FINALE_TIME`, or sooner with Space.
+Also built: what follows a race (`src/finale.ts`): a 3 second pause once everyone is home (`CLOSING`, alone too; the user did not want a countdown shown or heard), a moment of result, then every screen shows the winner walking into the cottage and "(name) has entered the cottage!", then the scoreboard, then choosing again. It is a separate `World` posed for show, so nothing in it is raced. The host moves everyone on after `FINALE_TIME`, or sooner with Space.
 
-Also built: win streaks (`src/tally.ts`). From 3 wins in a row a character has a flame on the scoreboard and select screen, flames round them, and runs 1.1 times as fast (`STREAK`, on top of anything else) until they lose. It belongs to the character, and sitting out does not end it. Nobody can lose when playing alone, so there it lasts until the tab closes.
+Also built: win streaks (`src/tally.ts`). From 3 wins in a row a character has a flame on the scoreboard and select screen, glows (`paintGlow`; the user did not want flames drawn on the racer), and runs 1.1 times as fast (`STREAK`, on top of anything else) until they lose. It belongs to the character, and sitting out does not end it. Nobody can lose when playing alone, so there it lasts until the tab closes.
 
 Also built: the opposite of a streak, for whoever comes last (`Tally.losses`, `cameLast`, `stinks`, art in `src/art/stink.ts`). It belongs to the character and lasts until they race without coming last. The pile on the select screen and scoreboard grows at 2 and turns crusty at 3; the effect in the race never scales. Any shopkeeper may throw them out (`STINK`): after 15 steps, without shutting the shop, or after the police have come if it was going to be a raid. **The smell must stop during any ultimate that changes the racer's body**, the rhino and the star so far. Add later ones to `stinks`. Nobody can come last alone; add `?losses=1` to the address to see it.
 
@@ -42,9 +48,14 @@ Also built: the hour and the weather (`src/weather.ts` for the rules, `src/sky.t
 
 - **Snow:** `icePatches` on level road, never on the run-up to a pit. `ICE` is the grip left.
 - **Lightning** (`LIGHTNING`, `World.storm`): a bolt is drawn, crackles for 48 steps, then lands. A racer is stunned (it respects `guard`), wood in `WOOD` burns, a shopkeeper is lost for the race (1%), or it is far off and does nothing.
-- **Fire** (`FIRE`): 6 seconds, always low enough to jump and never near a pit. Burning works like bleeding out: 50 steps alight, out, then dropped back in before the fire. Only the low flames in front (`paintFlames`) kill, so they must stay easy to see.
+- **Fire** (`FIRE`): 6 seconds, always low enough to jump and never near a pit. Touching one is a hit (`fire` in `EFFECTS`): stunned like lightning, thrown back the way they came, then sooty with glowing embers for a while (`burnt`). It never kills; the user changed that. Only the low flames in front (`paintFlames`) burn, so they must stay easy to see. A crate burns down its sides too (`deep`).
+- **Thunder:** besides the strikes, it rolls in the background all through a storm (`Speakers.rumble`).
+
+Also built: Muttley, a pirate dog (`src/dog.ts`, art in `src/art/dog.ts`, after `MuttleyDog.png`). Only when rain is falling, storms included: 1 to 3 of him, evenly likely, sitting, lying or asleep. He is only scenery, so he has no outline, and he barks once as this screen's racer passes. In the scene after a race in that weather he is always there, asleep by the cottage steps until the winner's name wakes him.
 
 **Temporary: the Dev racer.** Shift turns flying on and off. In a party only the host's computer can pick it. The user will ask for it to be removed: delete everything marked `DEV` and its tests.
+
+Decided: a race opens with only the title, no controls or rules on screen. They are in `Rules and lore.md`.
 
 Decided: the select screen says "Choose BSTL member".
 
@@ -65,15 +76,15 @@ What they sell:
 
 - **Jump boost** (green arrow up): 10 seconds of jumping 1.1 times as hard and running 1.15 times as fast. Both drop to 1.06 while the rhino, the star or the pen is already going. It multiplies slowness as usual, so it only takes the edge off.
 - **Ghost dash:** for 15 seconds, nothing can hit a racer in the middle of a dash. Speed, length and wait of the dash stay the same. It uses `guard`, so anything new that hits people must respect `guard` too.
-- **Snowballs** (snowflake, an ice-block shop): kept for the whole race. A tapped punch throws one, at most every 3 seconds, and is a plain punch otherwise; charged punches are unchanged. It flies a little faster than running and freezes the first racer it meets, even in mid-air, for 3 seconds, then they drop and are safe for 1 second. Any other hit breaks the ice early. Not usable while a mode changes what the hands do: the star and the rhino so far, and any later one like them.
+- **Snowballs** (snowflake, an ice-block shop): kept for the whole race. A tapped punch throws one, at most every 3 seconds, and is a plain punch otherwise; charged punches are unchanged. It flies a little faster than running and freezes the first racer it meets, even in mid-air, for 3 seconds, then they drop and are safe for 1 second. Any other hit breaks the ice early. Not usable while a mode changes what the hands do: the star, the rhino and Kai's phone so far, and any later one like them.
 - **Zyn Bandits** (`BANDITS`, a bad one): every purchase has a 10% chance of turning the shop, in front of everyone, into a police station while it is shut, with an officer in place of the shopkeeper. The buyer gets no power-up. Border patrol then pats them down for 3 seconds the first time they stand past each of the next 2 borders between zones. Nobody can hit them meanwhile except falcons, and a rhino is only stopped once it ends. It must never show before the purchase, or people would walk past.
 
-Not built: enemies, ultimates for the other three racers, a cooldown for each character, breakable walls, boxes or ground, other hazards, win/lose by placement.
+Not built: enemies, a cooldown for each character, breakable walls, boxes or ground, other hazards, win/lose by placement.
 
 Not decided. Ask before building anything that depends on these:
 
 - Whether there is also health or knockouts. Bleeding out works like a pit for now: out for 1 second, then dropped back in
-- The other three ultimates, final cooldowns, and what else the shops sell
+- Final cooldowns, and what else the shops sell
 - Whether the camera follows each player or is shared
 
 Update this section when something is built or decided.
@@ -100,7 +111,7 @@ Before calling a change done, run `npm test` and `npm run build`. For anything v
 
 ## Multiplayer
 
-The host and up to ten friends (`MAX_PLAYERS`, 11) on the same Wi-Fi, each on their own device, hosted from the user's Mac with `npm run party`. Decided: local Wi-Fi hosting, no online service.
+The host and friends, one for every racer except Dev, on the same Wi-Fi (`MAX_PLAYERS`, worked out from `ROSTER`, 12 now; anything laid out per player must keep fitting as it grows), each on their own device, hosted from the user's Mac with `npm run party`. Decided: local Wi-Fi hosting, no online service.
 
 - The host (`server/room.ts`) runs the only true race. Devices send buttons and get the race back 30 times a second.
 - Each device runs its own copy ahead of the host so its racer reacts at once, then corrects itself (`src/predict.ts`). This only works while the simulation gives the same result everywhere.
@@ -109,10 +120,10 @@ The host and up to ten friends (`MAX_PLAYERS`, 11) on the same Wi-Fi, each on th
 - Luck in the race comes from `chance(world.seed, ...)`, with a number for what the draw is for. Never share one running sequence, or devices that guess ahead would see different results.
 - `scene.me` is the racer this screen follows. Nothing else may assume the local player is number 0.
 - One-off effects must come from `world.hits`, `world.breaks` or a change of state, never from an exact frame number, because a device can skip or repeat frames.
-- Two people cannot pick the same racer, so the roster needs at least `MAX_PLAYERS` racers. Someone who drops out leaves their racer standing and can rejoin. Latecomers wait for the next race.
+- Two people cannot pick the same racer, which is why the limit comes from the roster. Someone who drops out leaves their racer standing and can rejoin. Latecomers wait for the next race.
 - Friends' pages are plain `http`, so browser features that need `https` are not available.
 - Check everything from the network in `Room.receive`.
-- `npm run play` is solo, with the training dummy. Keep both working.
+- `npm run play` is solo, with the training dummies. Keep both working.
 - `test/multiplayer.test.ts` and `test/party.test.ts` guard this. Keep them passing.
 
 ## Code map
@@ -130,6 +141,8 @@ The host and up to ten friends (`MAX_PLAYERS`, 11) on the same Wi-Fi, each on th
 | `src/goods.ts` | What the shops sell, as data |
 | `src/shops.ts` | Buying from them |
 | `src/weather.ts` | The hour, ice, lightning and fire |
+| `src/dog.ts` | Where Muttley is |
+| `src/patrol.ts` | The border patrol agent running off after a search. Only for show, but he falls, trips and gets hit like anyone |
 | `src/sky.ts` | Colours of each hour and weather |
 | `src/chance.ts` | Luck that is the same on every device |
 | `src/projectiles.ts` | Things ultimates throw: flight, piercing, what stops them |
@@ -137,7 +150,9 @@ The host and up to ten friends (`MAX_PLAYERS`, 11) on the same Wi-Fi, each on th
 | `src/tally.ts` | Wins and streaks |
 | `src/finale.ts` | The winner going into the cottage |
 | `src/world.ts` | Everyone in the race; `stepWorld` advances one step |
-| `src/dummy.ts` | Training dummy control |
+| `src/ice.ts` | What is slippery: ice in the snow, and what Plax freezes |
+| `src/buddy.ts` | Sienna: following, choosing a target, coming back |
+| `src/dummy.ts` | Training dummies' control |
 | `src/camera.ts` | Vertical camera rules |
 | `src/scene.ts` | Horizontal camera, parallax layers, particles, on-screen text |
 | `sounds/` | The sound effects themselves. `sounds/README.md` says when each plays |
@@ -153,7 +168,7 @@ The host and up to ten friends (`MAX_PLAYERS`, 11) on the same Wi-Fi, each on th
 
 ### Rules for the code
 
-- **Keep the simulation pure.** `physics.ts`, `combat.ts`, `platforms.ts`, `ultimates.ts`, `projectiles.ts`, `specials.ts`, `goods.ts`, `shops.ts`, `chance.ts`, `weather.ts`, `tally.ts`, `finale.ts`, `world.ts`, `dummy.ts`, `level.ts`, `buildings.ts`, `characters.ts` and `select.ts` must not touch the DOM, the clock or `Math.random()`. The same inputs must give the same run, so races can be tested, replayed or run on a server. Combat rules follow the same rule: put them in the simulation, not in `scene.ts`.
+- **Keep the simulation pure.** `physics.ts`, `combat.ts`, `platforms.ts`, `ultimates.ts`, `projectiles.ts`, `specials.ts`, `goods.ts`, `shops.ts`, `chance.ts`, `weather.ts`, `ice.ts`, `dog.ts`, `tally.ts`, `finale.ts`, `world.ts`, `buddy.ts`, `patrol.ts`, `dummy.ts`, `level.ts`, `buildings.ts`, `characters.ts` and `select.ts` must not touch the DOM, the clock or `Math.random()`. The same inputs must give the same run, so races can be tested, replayed or run on a server. Combat rules follow the same rule: put them in the simulation, not in `scene.ts`.
 - **Everyone is a fighter.** Racers, dummies and enemies are all `Player` entries in `World.fighters`, driven by an `Input`. Computer-controlled ones get theirs from a brain, with a seeded random number kept in its state. Never special-case the local player in the simulation.
 - **Attacks go through `combat.ts`.** Each step, `World.strikes` lists every attack box that is live. Fighters and breakable platforms are tested against it. Walls, boxes and floors should test against the same list, using `kind` to tell a punch from a smash and `power` (0 to 2) for how charged a punch is. Press H in the game to see the boxes.
 - **New actions need a sound.** Add the name to `SOUNDS`, a recipe, a line in `sounds/README.md` and the moment it plays. Take it from a change of state, as `Listener` does, never from the simulation calling out.
@@ -209,9 +224,9 @@ Players must be able to tell at a glance what they can stand on.
 
 ### Characters
 
-There is one racer per picture in `References/Character reference/`, named after the file. To add one, add the picture and an entry in `src/characters.ts`; a test checks that they match. The pictures are references only, so never load them in the game.
+There is one racer per picture in `References/Character reference/`, named after the file, except pictures ending in `Buddy`, which are for helpers nobody can choose. To add one, add the picture and an entry in `src/characters.ts`; a test checks that they match. The pictures are references only, so never load them in the game.
 
-All racers share one body (Seb's star is the one exception): about 27 px tall, large head, chunky limbs, thick winter clothes, and a one-pixel `OUTLINE` around the whole figure. Scenery mostly has no full outline, which is what makes characters stand out.
+All racers share one body (Seb's star is one exception, and Sienna's red dress and long hair the other; she has no scarf): about 27 px tall, large head, chunky limbs, thick winter clothes, and a one-pixel `OUTLINE` around the whole figure. Scenery mostly has no full outline, which is what makes characters stand out.
 
 - All racers move the same. Tell them apart by hair, coat and scarf, and give each a different scarf colour. Keep them readable by day and by night.
 - Draw frames facing right and mirror them for left.
@@ -224,9 +239,9 @@ All racers share one body (Seb's star is the one exception): about 27 px tall, l
 | --- | --- | --- |
 | Cottage Row | 0 | Cottages and gardens |
 | Market Square | 1450 | Stalls, tall townhouses, strings of bulbs |
-| Beaverton | 2900 | Log cabins, the arrival sign, the beaver pond, two villagers caught short in the snow |
+| Beaverton | 2900 | The arrival sign, two restaurants next to each other (Pirates and Crusties, `eatery` in `src/buildings.ts`), the beaver pond, two villagers caught short in the snow |
 | Pinewood Trail | 4100 | Dense pines, cabins |
-| Frozen Falls | 5600 | Ice, crystals, cold blue light |
+| Frozen Falls | 5600 | Ice, crystals, cold blue light, the M&M statue after the lake (a bit taller than a racer, as the user asked) |
 | Lantern Hill | 7000 | Lamps leading up to Mass's cottage |
 
 The order is part of the design. The hour is the same all along the road (`src/sky.ts`), with a slight tint of its own for each zone. New content should suit the zone it sits in.

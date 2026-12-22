@@ -90,6 +90,41 @@
 | `min-win-out` | IKF finishes them off |
 | `joined` | Someone is drawn in |
 
+**jp-slingshot**
+
+| File | Plays when |
+| --- | --- |
+| `stretch` | JP's arms shoot out |
+| `grab` | He has hold and starts to pull |
+| `snap` | He lands between them |
+| `miss` | There was nobody to grab |
+
+**jonathan-sienna**
+
+| File | Plays when |
+| --- | --- |
+| `call` | Jonathan whistles for Sienna |
+| `arrive` | She turns up beside him, or gets back to him |
+| `leave` | Her time is up |
+
+**plax-skates**
+
+| File | Plays when |
+| --- | --- |
+| `lace-up` | Plax puts the skates on |
+| `glide` | Over and over while skating |
+| `scrape` | A hard turn or stop on them |
+| `take-off` | The skates come off |
+
+**kai-phone**
+
+| File | Plays when |
+| --- | --- |
+| `open` | Kai gets his phone out |
+| `swipe` | Each second, as he swipes to the next video |
+| `caught` | Someone near can't look away |
+| `close` | He puts it away |
+
 **gio-pen**
 
 | File | Plays when |
@@ -152,7 +187,9 @@
 
 | File | Plays when |
 | --- | --- |
+| `woof` | You pass Muttley, or the winner wakes him after a rainy race |
 | `countdown`, `go` | A party race starts |
+| `over` | The race ends |
 | `win` | Someone finishes first |
 | `finish` | Someone finishes later |
 | `tally` | The new win is marked on the scoreboard |
@@ -169,7 +206,8 @@
 | `thunder`, `far-thunder` | It strikes nearby, or far away |
 | `struck` | It hits a racer |
 | `ignite` | It sets something alight |
-| `alight`, `burned` | A racer catches fire, then is out |
+| `burnt` | A racer runs into a fire |
+| `rolling-1`, `rolling-2`, `rolling-3` | In the background all through a thunderstorm, one at random every 5 to 10 seconds |
 | `keeper-gone` | It hits a shopkeeper |
 
 ## menu

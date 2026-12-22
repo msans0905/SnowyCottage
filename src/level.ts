@@ -77,7 +77,7 @@ export const HOUSES: Building[] = [
   { x: 590, kind: 'cottage', flip: true }, { x: 885, kind: 'jumpShop', flip: true }, { x: 1276, kind: 'gardenCottage', flip: true },
   { x: 1470, kind: 'townhouse' }, { x: 1772, kind: 'snowShop', flip: true }, { x: 2070, kind: 'townhouse', flip: true },
   { x: 2370, kind: 'shop' }, { x: 2520, kind: 'townhouse' }, { x: 2740, kind: 'cottage', flip: true },
-  { x: 3046, kind: 'cabin' }, { x: 3210, kind: 'jumpShop', flip: true },
+  { x: 3050, kind: 'jumpShop', flip: true }, { x: 3200, kind: 'pirates' }, { x: 3378, kind: 'crusties' },
   { x: 4725, kind: 'cabin' }, { x: 5285, kind: 'ghostShop', flip: true },
   { x: 7020, kind: 'stoneCottage' }, { x: 7200, kind: 'cottage', flip: true }, { x: 7384, kind: 'gardenCottage' },
   { x: 7584, kind: 'cottage' },
@@ -103,7 +103,7 @@ export const spotOf = (seed: number, shop: number) => SHOPS[shop].spots[shopLook
 
 export type PropKind =
   | 'barrel' | 'lamp' | 'bush' | 'shrub' | 'bare' | 'pine' | 'pineTall' | 'well' | 'fence' | 'snowman'
-  | 'fountain' | 'bigTree' | 'tower' | 'icefall' | 'crystal' | 'rock' | 'woodpile' | 'sign' | 'beaverton' | 'beaver' | 'massCottage' | 'finish' | 'squatRed' | 'squatBlue' | 'stallRed' | 'stallGreen' | 'stallBlue';
+  | 'fountain' | 'bigTree' | 'tower' | 'icefall' | 'crystal' | 'rock' | 'woodpile' | 'sign' | 'beaverton' | 'beaver' | 'massCottage' | 'finish' | 'statue' | 'squatRed' | 'squatBlue' | 'stallRed' | 'stallGreen' | 'stallBlue';
 
 /** x is the centre of the prop. */
 export const PROPS: [PropKind, number][] = [
@@ -113,7 +113,7 @@ export const PROPS: [PropKind, number][] = [
   ['stallRed', 1606], ['fountain', 1690], ['lamp', 1582], ['lamp', 1756],
   ['stallGreen', 1950], ['stallBlue', 2026], ['lamp', 1990], ['bigTree', 2262], ['tower', 2325], ['barrel', 1644],
   ['lamp', 2492], ['stallRed', 2660], ['barrel', 2700], ['stallGreen', 2876],
-  ['beaverton', 2976], ['lamp', 3198], ['pineTall', 3432], ['bush', 3366], ['squatRed', 3404], ['squatBlue', 3462], ['shrub', 3496],
+  ['beaverton', 2976], ['lamp', 3186], ['pineTall', 3350], ['barrel', 3318], ['squatRed', 3472], ['squatBlue', 3500],
   ['pine', 3534], ['beaver', 3562], ['pine', 4005], ['woodpile', 4045], ['lamp', 4086],
   ['sign', 4120],
   ['pine', 4155], ['pineTall', 4200], ['bush', 4240], ['pine', 4285], ['pineTall', 4340], ['woodpile', 4390], ['pine', 4422],
@@ -121,7 +121,7 @@ export const PROPS: [PropKind, number][] = [
   ['pine', 4890], ['bush', 4946], ['lamp', 5276], ['pine', 5445], ['pineTall', 5500], ['bare', 5560], ['sign', 5595],
   ['icefall', 5690], ['crystal', 5640], ['rock', 5745], ['pine', 5790], ['icefall', 5850], ['crystal', 5905],
   ['crystal', 6150], ['pine', 6180], ['icefall', 6220], ['rock', 6265], ['crystal', 6304],
-  ['icefall', 6820], ['crystal', 6780], ['rock', 6880], ['bare', 6916], ['lamp', 6942],
+  ['icefall', 6820], ['crystal', 6780], ['statue', 6874], ['bare', 6916], ['lamp', 6942],
   ['lamp', 7172], ['lamp', 7352], ['lamp', 7542], ['lamp', 7740], ['shrub', 7370],
   ['bigTree', 7890], ['lamp', 7790], ['lamp', 7980], ['barrel', 8060], ['fence', 8020],
   ['massCottage', COTTAGE.x], ['finish', GOAL_X], ['pine', 8205], ['pineTall', 8232], ['pineTall', 8300], ['pine', 8392], ['pineTall', 8438], ['pineTall', 8494], ['pine', 8525],
@@ -151,7 +151,7 @@ export const PLATFORMS: Platform[] = [
   p('plank', 1636, 84, 40), p('plank', 1704, 116, 44), p('plank', 1908, 84, 40), p('plank', 1990, 112, 44),
   p('plank', 2700, 84, 46), p('plank', 2850, 84, 40),
   // Beaverton: the beaver pond. Small stones below, breakable ice above
-  p('plank', 3176, 70, 38),
+  p('plank', 3340, 70, 36),
   p('pillar', 3640, 12, 30), p('pillar', 3724, 36, 28), p('pillar', 3806, 10, 34), p('pillar', 3890, 34, 28),
   p('ledge', 3676, 80, 36), p('ledge', 3764, 100, 34), p('ledge', 3850, 86, 32),
   // Pinewood Trail: up through the trees, over the gully, then what is left of the bridge

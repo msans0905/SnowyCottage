@@ -1,3 +1,4 @@
+import { together } from './buddy.ts';
 import { applyHit, hurtBox, overlaps, type Box, type Hit } from './combat.ts';
 import { SNOWBALL } from './goods.ts';
 import { LEVEL_WIDTH, PLATFORMS, groundAt } from './level.ts';
@@ -64,7 +65,7 @@ export function stepProjectiles(list: Projectile[], fighters: Player[], broken: 
     if (!fly(o, fighters[o.by], broken)) return false;
     const box = projectileBox(o);
     for (const [i, to] of fighters.entries()) {
-      if (i === o.by || to.finished || to.gone || to.guard || (o.kind === 'snow' && to.frozen) || o.struck.includes(i) || !overlaps(box, hurtBox(to))) continue;
+      if (i === o.by || together(fighters, o.by, i) || to.finished || to.gone || to.guard || (o.kind === 'snow' && to.frozen) || o.struck.includes(i) || !overlaps(box, hurtBox(to))) continue;
       o.struck.push(i);
       hits.push({ by: o.by, to: i, kind: o.kind, power: o.kind === 'huh' ? 2 : 0, x: (o.x + to.x) / 2, y: o.y });
       applyHit(to, o.kind, 0, o.back ? Math.sign(fighters[o.by].x - o.x) || 1 : o.dir);

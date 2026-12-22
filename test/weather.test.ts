@@ -54,22 +54,33 @@ test('a racer who is struck is stunned where they stand, along with anyone right
   for (const set of [{ guard: 5 }, { character: 'Deez', rhino: 90 }, { ghost: 90, dash: 5 }] as const) { const s = make('storm'); place(s, 0, 600); Object.assign(s.fighters[0], set); send(s, { kind: 'racer', at: 0 }); run(s, 1); assert.ok(!s.fighters[0].stun, JSON.stringify(set)); }
 });
 
-test('struck wood burns for a while. Touching it sets a racer alight, then they are out, and come back before it', () => {
+test('struck wood burns for a while. Touching it burns a racer: stunned and thrown back, but never out', () => {
   const at = WOOD.findIndex((o) => o.y === groundAt(o.x) && o.x > 1000), { x, y } = WOOD[at], w = make('storm'), p = w.fighters[0];
   place(w, 1, 300); place(w, 0, x - 60); send(w, { kind: 'wood', at, x, y }); run(w, 1); assert.equal(w.storm.fires.length, 1);
-  run(w, 60, { right: true }); assert.ok(p.burning || p.gone); run(w, FIRE.alight, { right: true }); assert.ok(p.gone);
-  run(w, 200); assert.ok(p.grounded && p.x < x - 20 && !p.burning && !p.gone);
-  run(w, FIRE.time); assert.equal(w.storm.fires.length, 0);
+  let n = 0; while (!p.burnt && n++ < 60) stepWorld(w, [press({ right: true })]);
+  assert.ok(p.burnt && p.stun > 60 && !p.gone && w.hits.some((h) => h.kind === 'fire' && h.to === 0));
+  run(w, 90); assert.ok(!p.stun && !p.gone && p.x < x - 20, `${p.x} ${x}`);
+  run(w, FIRE.time); assert.equal(w.storm.fires.length, 0); assert.equal(p.burnt, 0);
+  for (const set of [{ guard: 9999 }, { character: 'Deez', rhino: 200 }] as const) { const s = make('storm'); place(s, 1, 300); place(s, 0, x - 60); Object.assign(s.fighters[0], set); send(s, { kind: 'wood', at, x, y }); run(s, 60, { right: true }); assert.ok(!s.fighters[0].burnt && s.fighters[0].x > x); }
 });
 
-test('every fire can be jumped, and none is near a pit', () => {
-  WOOD.forEach(({ x, y }, at) => {
+test('every fire can be jumped, burns from either side, and never throws anyone into a pit', () => {
+  let boxes = 0;
+  WOOD.forEach(({ x, y, deep }, at) => {
     assert.ok(!PITS.some((h) => x > h.x - 60 && x < h.x + h.w + 60));
-    if (y !== groundAt(x) || groundAt(x - 70) !== y || groundAt(x + 60) !== y) return;
+    const foot = y + deep;
+    if (foot !== groundAt(x) || groundAt(x - 70) !== foot || groundAt(x + 60) !== foot) return;
+    if (deep) boxes++;
     const w = make('storm'), p = w.fighters[0]; place(w, 1, 60); place(w, 0, x - 70); send(w, { kind: 'wood', at, x, y }); run(w, 12);
     for (let i = 0; i < 90; i++) stepWorld(w, [press({ right: true, jump: p.x > x - 50 })]);
-    assert.ok(!p.burning && !p.gone && p.x > x + 20, `${x}: ${p.x}`);
+    assert.ok(!p.burnt && !p.gone && p.x > x + 20, `${x}: ${p.x}`);
+    for (const side of [-1, 1]) {
+      const s = make('storm'), q = s.fighters[0]; place(s, 1, 60); place(s, 0, x + side * 40); send(s, { kind: 'wood', at, x, y }); run(s, 12);
+      let n = 0; while (!q.burnt && n++ < 50) stepWorld(s, [press(side < 0 ? { right: true } : { left: true })]);
+      assert.ok(q.burnt, `${x} from ${side}`); run(s, 110); assert.ok(!q.gone && !q.dropping && q.grounded && (q.x - x) * side > 14, `${x} from ${side}: ${q.x}`);
+    }
   });
+  assert.ok(boxes && WOOD.filter((o) => o.deep).every((o) => o.y + o.deep === groundAt(o.x)));
 });
 
 test('a struck shopkeeper is gone for the race, and the other shops carry on', () => {

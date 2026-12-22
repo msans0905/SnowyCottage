@@ -153,7 +153,7 @@ export function paintEffects() {
     wave: [wave(16, 9), wave(27, 12), wave(37, 8)].map((s) => s.toCanvas()),
     stink: paintStink(),
     star: star().toCanvas(),
-    blaze: fire(34, 40, 5, true), bigBlaze: fire(62, 62, 6, true), embers: fire(46, 17, 7, false), flames: fire(34, 24, 9, false), crown: fire(34, 40, 11, true, true), flame: [flameIcon(0), flameIcon(1)],
+    blaze: fire(34, 40, 5, true), embers: fire(46, 17, 7, false), flames: fire(34, 24, 9, false), crown: fire(34, 40, 11, true, true), flame: [flameIcon(0), flameIcon(1)],
     scissors: [true, false].map((open) => { const s = scissors(open); return { right: s.toCanvas(), left: s.toCanvas(true) }; }),
     huh: { right: huh(1), left: huh(-1) },
     hat: hatFrames(),

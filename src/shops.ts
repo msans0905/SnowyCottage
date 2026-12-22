@@ -25,7 +25,7 @@ export function stepShops(fighters: Player[], shut: number[], seed: number, lost
   const at = fighters.map((p) => {
     patrol(p);
     if (p.evict && --p.evict === 0) throwOut(p, p.served[p.served.length - 1]);
-    const i = p.gone || p.finished || p.frozen || p.search || p.evict || p.vx || p.stun || p.action !== 'none' ? -1 : shopAt(p, seed);
+    const i = p.follows >= 0 || p.gone || p.finished || p.frozen || p.search || p.evict || p.vx || p.stun || p.action !== 'none' ? -1 : shopAt(p, seed);
     if (i < 0 || lost.includes(i) || p.served.includes(i) || p.denied.includes(i)) { p.browse = 0; return -1; }
     p.browse = Math.min(SERVE, p.browse + 1);   // keeps their place while it is shut
     return i;
