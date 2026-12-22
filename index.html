@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Snowy Cottage</title>
+<meta name="claude:search" content="A pixel-art side-scrolling platformer set in a snowy cottage village. Run and jump from the village through a market, a pine forest and frozen waterfalls to a lodge on a lantern-lit hill, while the day turns to night. Keyboard or touch controls.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1c1636; }
+  body { display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; image-rendering: pixelated; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  nav { display: none; }
+  .touch nav { position: fixed; inset: auto 16px 20px; display: flex; gap: 12px; }
+  nav button { width: 64px; height: 64px; padding: 0; border: 3px solid #2a2140; border-radius: 8px; background: #f1f6ffcc; touch-action: none; }
+  nav button:active { background: #ffe08f; }
+  nav button:last-child { margin-left: auto; width: 80px; }
+  nav svg { width: 30px; fill: #2a2140; vertical-align: middle; }
+</style>
+</head>
+<body>
+<canvas id="game" role="img" aria-label="A snowy village platformer. Run right to reach the lodge."></canvas>
+<p id="status" role="status"></p>
+<nav aria-label="Touch controls">
+  <button data-key="ArrowLeft" aria-label="Left"><svg viewBox="0 0 10 10"><path d="M8 0v10L1 5z"/></svg></button>
+  <button data-key="ArrowRight" aria-label="Right"><svg viewBox="0 0 10 10"><path d="M2 0v10l7-5z"/></svg></button>
+  <button data-key="ArrowDown" aria-label="Drop down"><svg viewBox="0 0 10 10"><path d="M0 2h10L5 9z"/></svg></button>
+  <button data-key="Space" aria-label="Jump"><svg viewBox="0 0 10 10"><path d="M0 8h10L5 1z"/></svg></button>
+</nav>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
