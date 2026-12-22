@@ -19,6 +19,12 @@ export class Surface {
     this.data[i] = rgb >> 16; this.data[i + 1] = (rgb >> 8) & 255; this.data[i + 2] = rgb & 255; this.data[i + 3] = a;
   }
 
+  /** The colour at a point, without its alpha. */
+  at(x: number, y: number) {
+    const i = ((y | 0) * this.w + (x | 0)) * 4;
+    return (this.data[i] << 16) | (this.data[i + 1] << 8) | this.data[i + 2];
+  }
+
   filled(x: number, y: number) {
     x |= 0; y |= 0;
     return x >= 0 && y >= 0 && x < this.w && y < this.h && this.data[(y * this.w + x) * 4 + 3] > 0;

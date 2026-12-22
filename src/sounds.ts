@@ -1,0 +1,154 @@
+import type { Hit } from './combat.ts';
+import { powerAt, type Player } from './physics.ts';
+import { BLEED, FALCONS, HOOPS, REEL, SPIN, SYMBOLS, ULTS, ULT_FRAMES, reelAt } from './ultimates.ts';
+import type { World } from './world.ts';
+
+// Decides which sound effects happen, by comparing the race with a moment ago.
+// Pure, so it can be tested. The files are in sounds/, and speakers.ts plays them.
+
+/** Every sound effect. Each is a file in sounds/ with this name. */
+export const SOUNDS = [
+  'movement/step', 'movement/jump', 'movement/double-jump', 'movement/dash', 'movement/land', 'movement/fall-in-pit', 'movement/drop-from-sky',
+  'attacks/punch', 'attacks/punch-red', 'attacks/punch-purple', 'attacks/charge-red', 'attacks/charge-purple',
+  'attacks/hit', 'attacks/hit-red', 'attacks/hit-purple', 'attacks/smash-dive', 'attacks/smash-land', 'attacks/smash-hit',
+  'ultimates/ready',
+  'ultimates/aidan-scissors/snip', 'ultimates/aidan-scissors/cut', 'ultimates/aidan-scissors/bleeding', 'ultimates/aidan-scissors/healed', 'ultimates/aidan-scissors/bled-out',
+  'ultimates/brad-huh/huh', 'ultimates/brad-huh/confused', 'ultimates/brad-huh/pop',
+  'ultimates/dan-hatarang/throw', 'ultimates/dan-hatarang/stun', 'ultimates/dan-hatarang/catch', 'ultimates/dan-hatarang/break',
+  'ultimates/deez-rhino/transform', 'ultimates/deez-rhino/gallop', 'ultimates/deez-rhino/trample', 'ultimates/deez-rhino/change-back',
+  'ultimates/mass-falcons/whistle', 'ultimates/mass-falcons/screech', 'ultimates/mass-falcons/dive', 'ultimates/mass-falcons/strike',
+  'ultimates/jewca-group-buy/lever', 'ultimates/jewca-group-buy/tick', 'ultimates/jewca-group-buy/result', 'ultimates/jewca-group-buy/max-win', 'ultimates/jewca-group-buy/joined',
+  'ultimates/jewca-group-buy/min-win', 'ultimates/jewca-group-buy/min-win-out',
+  'ultimates/seb-hoops/transform', 'ultimates/seb-hoops/dribble', 'ultimates/seb-hoops/grunt-jump', 'ultimates/seb-hoops/grunt-punch', 'ultimates/seb-hoops/grunt-dunk',
+  'ultimates/seb-hoops/slam', 'ultimates/seb-hoops/dunked-on', 'ultimates/seb-hoops/change-back',
+  'platforms/crack', 'platforms/break', 'platforms/grow-back',
+  'race/countdown', 'race/go', 'race/win', 'race/finish',
+  'menu/move', 'menu/start',
+] as const;
+export type SoundName = (typeof SOUNDS)[number];
+export interface Heard { name: SoundName; x: number }
+
+const PUNCHES = ['attacks/punch', 'attacks/punch-red', 'attacks/punch-purple'] as const;
+const HITS = ['attacks/hit', 'attacks/hit-red', 'attacks/hit-purple'] as const;
+const ULT_SOUNDS = { scissors: 'ultimates/aidan-scissors/snip', huh: 'ultimates/brad-huh/huh', hat: 'ultimates/dan-hatarang/throw', rhino: 'ultimates/deez-rhino/transform', falcons: 'ultimates/mass-falcons/whistle', slots: 'ultimates/jewca-group-buy/lever', hoops: 'ultimates/seb-hoops/transform' } as const;
+const hitSound = (h: Hit): SoundName => ({
+  punch: HITS[h.power], smash: 'attacks/smash-hit', scissors: 'ultimates/aidan-scissors/cut', huh: 'ultimates/brad-huh/confused', hat: 'ultimates/dan-hatarang/stun',
+  rhino: 'ultimates/deez-rhino/trample', falcon: 'ultimates/mass-falcons/strike', group: 'ultimates/jewca-group-buy/joined', dunk: 'ultimates/seb-hoops/dunked-on',
+} as const)[h.kind];
+
+/** Frames before the same fighter can repeat a sound, so a correction from the host is not heard twice. */
+const REPEAT = 6;
+
+export class Listener {
+  private tick = 0;
+  private were: Player[] = [];
+  private flying = new Map<number, { kind: 'huh' | 'hat'; by: number; x: number }>();
+  private damage: number[] = [];
+  private broken: number[] = [];
+  private last = new Map<string, number>();
+  private count = 0;
+  private birds = new Map<number, number>();
+
+  /** Forget everything, for a new race or screen. */
+  reset() { this.were = []; this.flying.clear(); this.damage = []; this.broken = []; this.last.clear(); this.birds.clear(); this.count = 0; }
+
+  /** Call once per step. me is the racer this screen follows. */
+  hear(world: World, me: number, platformX: (i: number) => number, count = 0): Heard[] {
+    const { fighters, hits, breaks, projectiles, platforms } = world, heard: Heard[] = [];
+    this.tick++;
+    const say = (name: SoundName, x: number, who: number | string = '') => {
+      const key = `${name} ${who}`;
+      if (this.tick - (this.last.get(key) ?? -REPEAT) < REPEAT) return;
+      this.last.set(key, this.tick);
+      heard.push({ name, x });
+    };
+
+    const mine = fighters[me]?.x ?? 0;
+    const caught = new Set(world.falcons.filter((f) => f.age >= FALCONS.strikes).map((f) => f.to));
+    fighters.forEach((p, i) => { const v = this.were[i]; if (v) this.fighter(p, v, i === me, caught.has(i) || world.strikes.some((s) => s.kind === 'dunk' && Math.abs(s.box.x + s.box.w / 2 - v.x) < 50), mine, (name, x = p.x) => say(name, x, i)); });
+    // Falcons are in everyone's sky, so everyone hears them
+    for (const f of world.falcons) {
+      const age = this.birds.get(f.id) ?? -1;
+      if (age < 0 && f.slot === 0) say('ultimates/mass-falcons/screech', mine);
+      if (age < FALCONS.dives && f.age >= FALCONS.dives && f.to >= 0) say('ultimates/mass-falcons/dive', mine);
+      this.birds.set(f.id, f.age);
+    }
+    for (const id of this.birds.keys()) if (!world.falcons.some((f) => f.id === id)) this.birds.delete(id);
+    for (const h of hits) say(hitSound(h), h.x, h.to);
+    for (const b of breaks) say('platforms/break', platformX(b.platform), b.platform);
+    platforms.damage.forEach((n, i) => { if (n > (this.damage[i] ?? n)) say('platforms/crack', platformX(i), i); });
+    platforms.broken.forEach((n, i) => { if (!n && this.broken[i]) say('platforms/grow-back', platformX(i), i); });
+    for (const [id, o] of this.flying) if (!projectiles.some((n) => n.id === id)) {
+      this.flying.delete(id);
+      const owner = fighters[o.by];
+      if (o.kind === 'huh') say('ultimates/brad-huh/pop', o.x, id);
+      else if (owner && !owner.gone) say(owner.hatless ? 'ultimates/dan-hatarang/break' : 'ultimates/dan-hatarang/catch', o.x, id);
+    }
+    const left = Math.ceil(count / 60);
+    if (left && left !== Math.ceil(this.count / 60)) say('race/countdown', mine, left);
+    if (!count && this.count) say('race/go', mine);
+
+    this.count = count;
+    this.were = fighters.map((p) => ({ ...p }));
+    this.damage = [...platforms.damage]; this.broken = [...platforms.broken];
+    for (const o of projectiles) this.flying.set(o.id, { kind: o.kind, by: o.by, x: o.x });
+    return heard;
+  }
+
+  private fighter(p: Player, v: Player, own: boolean, caught: boolean, mine: number, say: (name: SoundName, x?: number) => void) {
+    // Jewca's reel is on every screen
+    if (p.reel && v.reel) this.reel(REEL.time - v.reel, REEL.time - p.reel, REEL.stop, p.rolled, 'max-win', (n) => say(n, mine));
+    if (p.gone) {
+      const minWin = v.owed === SYMBOLS && v.debt > 0 && v.debt <= REPEAT;
+      if (!v.gone && !caught) say(minWin ? 'ultimates/jewca-group-buy/min-win-out' : v.bleed && !p.bleed ? 'ultimates/aidan-scissors/bled-out' : 'movement/fall-in-pit', v.x);
+      return;
+    }
+    // Moving
+    if (p.airJumps < v.airJumps) say('movement/double-jump');
+    else if (!p.stun && v.vy >= 0 && p.vy < -90 && p.action !== 'dunk') say('movement/jump');
+    if (p.dash > v.dash) say('movement/dash');
+    if (p.grounded && !v.grounded) {
+      if (v.dropping) say('movement/drop-from-sky');
+      else if (p.action === 'land') say('attacks/smash-land');
+      else if (v.vy > 150 && p.action !== 'slam') say('movement/land');
+    } else if (own && p.grounded && Math.abs(p.vx) > 60 && this.tick % 15 === 0) say('movement/step');
+
+    if (p.hoops) {
+      if (p.airJumps < v.airJumps || (!p.stun && v.vy >= 0 && p.vy < -90 && p.action !== 'dunk')) say('ultimates/seb-hoops/grunt-jump');
+      if (p.action === 'punch' && v.action !== 'punch') say('ultimates/seb-hoops/grunt-punch');
+      if (p.action === 'dunk' && v.action !== 'dunk') say('ultimates/seb-hoops/grunt-dunk');
+      if (p.action === 'slam' && v.action !== 'slam') say('ultimates/seb-hoops/slam');
+      const bounce = (f: number) => Math.floor((f + HOOPS.dribble / 2) / HOOPS.dribble);
+      if (p.grounded && p.action === 'none' && !p.dash && !p.stun && bounce(p.frame) !== bounce(v.frame)) say('ultimates/seb-hoops/dribble');
+    }
+    if (v.hoops && !p.hoops && !p.finished) say('ultimates/seb-hoops/change-back');
+
+    // Attacking
+    const fresh = p.action !== v.action || p.actionFrame < v.actionFrame;
+    if (p.action === 'punch' && fresh) say(PUNCHES[p.power]);
+    if (p.action === 'smash' && fresh) say('attacks/smash-dive');
+    if (p.action === 'charge' && v.action === 'charge' && powerAt(p.actionFrame) > powerAt(v.actionFrame)) say(powerAt(p.actionFrame) === 2 ? 'attacks/charge-purple' : 'attacks/charge-red');
+    const special = ULTS[p.character];
+    if (special && p.action === 'ult') {
+      const at = special.kind === 'scissors' || special.kind === 'rhino' || special.kind === 'hoops' ? 2 : special.kind === 'slots' ? 1 : ULT_FRAMES[special.kind].hit;
+      if (p.actionFrame >= at && (v.action !== 'ult' || v.actionFrame < at)) say(ULT_SOUNDS[special.kind], special.kind === 'slots' ? mine : p.x);
+    }
+    if (own && special && v.ultWait && !p.ultWait) say('ultimates/ready');
+
+    if (p.spin && v.spin) this.reel(SPIN.time - v.spin, SPIN.time - p.spin, SPIN.stop, p.owed, 'min-win', (n) => say(n));
+    if (p.rhino && p.grounded && Math.abs(p.vx) > 60 && this.tick % 10 === 0) say('ultimates/deez-rhino/gallop');
+    if (v.rhino && !p.rhino && !p.finished) say('ultimates/deez-rhino/change-back');
+
+    // Bleeding: quicker as time runs out
+    if (p.bleed && this.tick % (15 + Math.round((p.bleed / BLEED.time) * 3) * 15) === 0) say('ultimates/aidan-scissors/bleeding');
+    if (v.bleed && !p.bleed && !p.finished) say('ultimates/aidan-scissors/healed');
+    // The place is set in the same step as the finish
+    if (p.finished && !v.finished) say(p.place === 1 ? 'race/win' : 'race/finish');
+  }
+
+  /** A tick for each symbol that goes by, then the one it stops on. */
+  private reel(from: number, to: number, stop: number, symbol: number, rare: 'max-win' | 'min-win', say: (name: SoundName) => void) {
+    if (from < stop && to >= stop) say(symbol === SYMBOLS ? `ultimates/jewca-group-buy/${rare}` : 'ultimates/jewca-group-buy/result');
+    else if (Math.floor(reelAt(to, stop, symbol)) !== Math.floor(reelAt(from, stop, symbol))) say('ultimates/jewca-group-buy/tick');
+  }
+}

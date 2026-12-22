@@ -1,16 +1,27 @@
 import { BUILDINGS, type BuildingName } from './buildings.ts';
-import { GOAL_X, HOUSES, LEVEL_WIDTH, PLATFORMS, PROPS, ZONES, groundAt, segmentAt, zoneIndexAt } from './level.ts';
-import type { Player } from './physics.ts';
+import { GOAL_X, HOUSES, LEVEL_WIDTH, PLATFORMS, PROPS, ZONES, floorAt, groundAt, pitAt, segmentAt, zoneIndexAt } from './level.ts';
+import { FLOOR, followY, restingY } from './camera.ts';
+import { ROSTER, SKINS, lookOf, type CharacterName } from './characters.ts';
+import { CARD_H, CARD_W, cardAt, titleY } from './select.ts';
+import { hurtBox } from './combat.ts';
+import { projectileBox, type Projectile } from './projectiles.ts';
+import { BLEED, ULTS, ULT_FRAMES } from './ultimates.ts';
+import { DEBT, FALCONS, HOOPS, REEL, RHINO, BUY, SHIELD, SPIN, SYMBOLS, reelAt } from './ultimates.ts';
+import type { Falcon } from './specials.ts';
+import { PANEL_W, REEL_H, REEL_W, REEL_X, REEL_Y, paintSlots } from './art/slots.ts';
+import { breakable, platformBoxes, touches } from './platforms.ts';
+import { CHARGE, DASH, PUNCH, SMASH, fistPower, type Player, type Power } from './physics.ts';
+import type { World } from './world.ts';
+import { paintEffects } from './art/effects.ts';
 import { mirror, paintBuilding, type Sprite } from './art/buildings.ts';
 import { drawText } from './art/font.ts';
-import { SNOW, puff } from './art/materials.ts';
-import { FRAMES, PLAYER_FOOT, PLAYER_H, PLAYER_W, SCARF_COLORS, paintPlayer, type Pose } from './art/player.ts';
-import { PROP_ART, icefall, pine, platformArt, smokeDabs, tower } from './art/props.ts';
+import { OUTLINE, SNOW, puff } from './art/materials.ts';
+import { FIST, FRAMES, PLAYER_FOOT, PLAYER_H, PLAYER_W, playerArt, type Pose } from './art/player.ts';
+import { CARD_OX, CARD_OY, paintCards } from './art/portraits.ts';
+import { PROP_ART, crack, icefall, pine, platformArt, smokeDabs, tower } from './art/props.ts';
 import { Surface, clamp, hash, lerp, mix, noise, smooth } from './art/surface.ts';
 import { CHUNK, GROUND_TOP, gentleGround, hills, mountains, paintGround } from './art/terrain.ts';
 
-/** How far the path sits above the bottom of the screen. */
-const FLOOR = 62;
 const MARGIN = 420;
 const MAX_W = 800, MAX_H = 360;
 
@@ -69,9 +80,30 @@ const STRINGS: [number, number, number][] = [
 ];
 const BULBS = ['#ffd257', '#ff7a5c', '#8fe0ff', '#ffe9b0'];
 
-export interface Hud { time: number; started: boolean; touch: boolean }
+export interface Hud {
+  time: number; started: boolean; touch: boolean; choosing: boolean; boxes: boolean;
+  /** Lines at the bottom of the select screen, or under the results. */
+  notes: string[];
+  party?: { taken: CharacterName[]; count: number; notice: string };
+}
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const ordinal = (n: number) => n + (['', 'st', 'nd', 'rd'][n] ?? 'th');
+
+/** A square cut from a broken platform's own picture. */
+interface Shard { img: HTMLCanvasElement; sx: number; sy: number; x: number; y: number; vx: number; vy: number; life: number }
+const SHARD = 8;
+/** How far a struck platform sinks, frame by frame. */
+const DIP = [1, 2, 3, 3, 2, 1, 0, -1, -1, 0];
+
+/** Where the camera should think the feet are: the road, for anyone dropping from the sky. */
+const cameraFeet = (p: Player) => (p.gone || p.dropping ? groundAt(p.x) : p.y);
+
+interface View { dropping: boolean; action: string; tail: { x: number; y: number }[]; wasGrounded: boolean; rhino: number; hoops: number; minWin: boolean; bald: boolean; gone: boolean; bleed: number; x: number; y: number }
+const newView = (p: Player): View => ({ tail: Array.from({ length: 7 }, () => ({ x: p.x, y: p.y - 17 })), wasGrounded: true, dropping: false, action: 'none', rhino: p.rhino, hoops: p.hoops, minWin: false, bald: p.bald, gone: p.gone > 0, bleed: p.bleed, x: p.x, y: p.y });
 
 export class Scene {
+  /** Which fighter this screen follows. Each device has its own. */
+  me = 0;
   w = 480;
   h = 270;
   camX = 0;
@@ -88,20 +120,34 @@ export class Scene {
   private clouds = this.paintClouds();
   private solid: Placed[] = [];
   private behind: Placed[] = [];
-  private planks: { img: HTMLCanvasElement; x: number; y: number }[] = [];
+  private planks: { img: HTMLCanvasElement; cracked: HTMLCanvasElement[]; x: number; y: number }[] = [];
   private front: { img: HTMLCanvasElement; x: number }[] = [];
   private smoke = smokeDabs();
   private warm = lightPool(255, 176, 84);
   private cold = lightPool(96, 190, 255);
-  private player = paintPlayer();
-  private tail = Array.from({ length: 7 }, () => ({ x: 0, y: 0 }));
-  private dust: { x: number; y: number; vx: number; vy: number; life: number }[] = [];
+  private cards = paintCards(ROSTER);
+  private effects = paintEffects();
+  private slots = paintSlots();
+  /** Drawing state for each fighter, in the same order as the world's list. */
+  private views: View[] = [];
+  private flashes: { kind: 'burst' | 'wave' | 'hoop'; x: number; y: number; age: number; power: Power }[] = [];
+  private dust: { x: number; y: number; vx: number; vy: number; life: number; c?: string }[] = [];
+  /** Projectiles last seen, to notice when one ends. */
+  private flying = new Map<number, Projectile>();
+  private marks: { x: number; y: number; age: number }[] = [];
   private flakes = Array.from({ length: 130 }, (_, i) => ({ x: hash(i, 1) * 2000, y: hash(i, 2) * 2000, z: 0.4 + hash(i, 3) * 1.1, s: hash(i, 4) }));
+  private shards: Shard[] = [];
+  /** Frames since each platform was last knocked. */
+  private knocks = new Map<number, { age: number; hard: boolean }>();
+  /** The fighters in the frame being drawn. */
+  private shown: Player[] = [];
   private tick = 0;
-  private wasGrounded = true;
   private card = { zone: -1, at: 0 };
 
   constructor() {
+    for (const name of SKINS) playerArt(name);   // so nothing is painted mid-race
+    for (const bald of [false, true]) playerArt('Deez', { bald, hatless: false, rhino: 1 });
+    for (const bald of [false, true]) playerArt('Seb', { bald, hatless: false, hoops: 1 });
     const houses = {} as Record<BuildingName, Sprite & { width: number }>;
     for (const k of Object.keys(BUILDINGS) as BuildingName[]) houses[k] = paintBuilding(BUILDINGS[k]);
 
@@ -114,9 +160,8 @@ export class Scene {
     this.solid.splice(at, 0, ...HOUSES.map((h) => ({ s: h.flip ? mirror(houses[h.kind]) : houses[h.kind], x: h.x, y: groundAt(h.x) - 2 })));
 
     for (const f of PLATFORMS) {
-      if (f.kind === 'roof' || f.kind === 'awning') continue;
-      const a = platformArt(f.kind, f.w, f.x, groundAt(f.x + f.w / 2) - f.y);
-      this.planks.push({ img: a.img, x: f.x - a.ox, y: f.y - a.top });
+      const a = platformArt(f.kind, f.w, f.x, groundAt(f.x + f.w / 2) - f.y + (f.kind === 'ledge' && pitAt(f.x + f.w / 2) ? 110 : 0));
+      this.planks.push({ img: a.img, cracked: breakable(f) ? [1, 2].map((n) => crack(a.img, n, f.x)) : [], x: f.x - a.ox, y: f.y - a.top });
     }
 
     // The street behind: x is the world position at which each piece is centred on screen.
@@ -164,42 +209,153 @@ export class Scene {
   resize(w: number, h: number) { this.w = Math.min(w, MAX_W); this.h = Math.min(h, MAX_H); this.skyKey = ''; }
 
   /** Put the camera straight onto the player, e.g. at the start of a run. */
-  snap(p: Player) {
-    this.camX = this.targetX(p); this.camY = p.y - this.h + FLOOR;
-    for (const t of this.tail) { t.x = p.x; t.y = p.y - 17; }
-    this.dust = []; this.card = { zone: -1, at: 0 };
+  snap({ fighters }: World) {
+    const p = fighters[this.me];
+    this.camX = this.targetX(p); this.camY = restingY(cameraFeet(p), this.camX + this.w / 2, this.h);
+    this.views = fighters.map(newView);
+    this.dust = []; this.flashes = []; this.shards = []; this.marks = []; this.flying.clear(); this.knocks.clear(); this.card = { zone: -1, at: 0 };
   }
 
   private targetX = (p: Player) => clamp(p.x - this.w / 2 + p.facing * 26, 0, LEVEL_WIDTH - this.w);
 
   /** Camera, scarf and particles. Runs once per simulation step. */
-  update(p: Player) {
+  update({ fighters, hits, breaks, strikes, projectiles, platforms: { broken } }: World) {
+    const p = fighters[this.me];
     this.tick++;
     this.camX += (this.targetX(p) - this.camX) * 0.07;
-    const want = p.y - this.h + FLOOR, gap = want - this.camY;
-    // in the air, hold still until the player nears the edge of the frame
-    this.camY += p.grounded ? gap * 0.08 : gap > 10 ? (gap - 10) * 0.16 : gap < -78 ? (gap + 78) * 0.14 : 0;
+    this.camY = followY(this.camY, cameraFeet(p), this.camX + this.w / 2, this.h);
 
+    fighters.forEach((f, i) => this.follow(f, this.views[i] ??= newView(f)));
+    for (const hit of hits) {
+      if (hit.kind === 'group') { this.coins(hit.x, hit.y, 14); continue; }
+      if (hit.kind === 'falcon') for (let i = 0; i < 20; i++) this.dust.push({ x: hit.x + (Math.random() - 0.5) * 16, y: hit.y - Math.random() * 14, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2.4, life: 30 + Math.random() * 20, c: ['#241c38', '#c02c40', '#f1f6ff'][i % 3] });
+      this.flashes.push({ kind: 'burst', x: hit.x, y: hit.y, age: 0, power: hit.power });
+      this.kick(hit.x, hit.y, 10 + hit.power * 8, 3 + hit.power);
+    }
+    // Platforms: break into pieces, or sink and shed snow
+    for (const b of breaks) this.shatter(b.platform, fighters[b.by].x);
+    for (const s of strikes) PLATFORMS.forEach((f, i) => { if (!broken[i] && !this.knocks.has(i) && touches(s, f)) this.knock(i, true); });
+    for (const [i, k] of this.knocks) if (++k.age >= DIP.length) this.knocks.delete(i);
+    this.watchProjectiles(projectiles, fighters);
+    this.marks = this.marks.filter((m) => { m.y -= 0.5; return ++m.age < 40; });
+    this.shards = this.shards.filter((s) => { s.x += s.vx; s.y += s.vy; s.vy += 0.16; return --s.life > 0; });
+    this.flashes = this.flashes.filter((f) => ++f.age < (f.kind === 'hoop' ? 40 : 12));
+    this.dust = this.dust.filter((d) => { d.x += d.vx; d.y += d.vy; d.vy += 0.07; return --d.life > 0; });
+  }
+
+  /** Puffs and pieces where a projectile ended. */
+  private watchProjectiles(now: Projectile[], fighters: Player[]) {
+    for (const [id, o] of this.flying) if (!now.some((n) => n.id === id)) {
+      this.flying.delete(id);
+      if (o.kind === 'huh') this.kick(o.x, o.y, 14, 3);
+      else if (fighters[o.by]?.hatless && !fighters[o.by].gone) {
+        const img = this.effects.hat[0];
+        for (let sy = 0; sy < img.height; sy += SHARD) for (let sx = 0; sx < img.width; sx += SHARD) this.shards.push({ img, sx, sy, x: o.x - 9 + sx, y: o.y - 5 + sy, vx: (Math.random() - 0.5) * 3, vy: -1 - Math.random() * 2, life: 45 });
+        this.kick(o.x, o.y, 12, 3);
+      }
+    }
+    for (const o of now) this.flying.set(o.id, { ...o });
+  }
+
+  private shatter(i: number, from: number) {
+    const { img, x, y } = this.planks[i], f = PLATFORMS[i];
+    for (let sy = 0; sy < img.height; sy += SHARD) for (let sx = 0; sx < img.width; sx += SHARD) {
+      if (sy > 90) break;
+      const px = x + sx, away = Math.sign(px + 4 - from) || 1;
+      this.shards.push({ img, sx, sy, x: px, y: y + sy, vx: away * Math.random() * 1.5 + (Math.random() - 0.5), vy: -Math.random() * 2.4 + sy * 0.012, life: 34 + Math.random() * 26 });
+    }
+    this.kick(f.x + f.w / 2, f.y, 14, 4);
+  }
+
+  private knock(i: number, hard: boolean) {
+    this.knocks.set(i, { age: 0, hard });
+    const f = PLATFORMS[i];
+    for (let k = 0; k < (hard ? 12 : 4); k++) this.dust.push({ x: f.x + Math.random() * f.w, y: f.y + 6, vx: 0, vy: Math.random() * 0.5, life: 14 + Math.random() * 16 });
+  }
+
+  private kick(x: number, y: number, n: number, speed: number, drift = 0) {
+    for (let i = 0; i < n; i++) this.dust.push({ x: x + (Math.random() - 0.5) * 10, y, vx: (Math.random() - 0.5) * speed + drift, vy: -Math.random() * speed * 0.6, life: 14 + Math.random() * 14 });
+  }
+
+  private coins(x: number, y: number, n: number) {
+    for (let i = 0; i < n; i++) this.dust.push({ x: x + (Math.random() - 0.5) * 12, y, vx: (Math.random() - 0.5) * 2.6, vy: -1 - Math.random() * 2.2, life: 26 + Math.random() * 14, c: i % 3 ? '#f5bd3f' : '#ffe59a' });
+  }
+
+  /** Smoke for a rhino coming and going, dust under its feet, and coins round a group buy. */
+  private specials(p: Player, v: View) {
+    if (p.action === 'slam' && v.action !== 'slam') {
+      this.flashes.push({ kind: 'hoop', x: p.x + p.facing * 12, y: p.y - 58, age: 0, power: 0 }, { kind: 'wave', x: p.x, y: p.y, age: 0, power: 0 });
+      this.kick(p.x - 14, p.y, 12, 4, -0.8); this.kick(p.x + 14, p.y, 12, 4, 0.8);
+      for (let i = 0; i < 16; i++) this.dust.push({ x: p.x, y: p.y - 8, vx: (Math.random() - 0.5) * 5, vy: -1 - Math.random() * 2.5, life: 22 + Math.random() * 14, c: ['#f07c2e', '#ffb050', '#6a3aa8'][i % 3] });
+    }
+    if (!p.rhino !== !v.rhino || !p.hoops !== !v.hoops) { this.kick(p.x, p.y - 6, 16, 4); this.kick(p.x, p.y - 18, 12, 3); this.flashes.push({ kind: 'burst', x: p.x, y: p.y - 14, age: 0, power: 0 }); }
+    if (p.rhino && p.grounded && Math.abs(p.vx) > 60 && this.tick % 3 === 0) this.kick(p.x - p.facing * 8, p.y, 3, 3, -p.facing * 0.9);
+    if (p.debt && !p.gone && this.tick % 22 === 0) this.coins(p.x, p.y - 12, 1);
+    if (p.gone && !v.gone && v.minWin) {
+      this.flashes.push({ kind: 'burst', x: v.x, y: v.y - 14, age: 0, power: 1 });
+      this.coins(v.x, v.y - 14, 24);
+    }
+    v.minWin = p.owed === SYMBOLS && p.debt > 0 && p.debt < 8;
+    v.rhino = p.rhino; v.hoops = p.hoops;
+  }
+
+  /** Drops, falling hair and healing for one fighter. */
+  private afflictions(p: Player, v: View) {
+    const drop = (x: number, y: number, vx: number, vy: number, c: string, life = 26) => this.dust.push({ x, y, vx, vy, life, c });
+    if (p.bald && !v.bald) {
+      const [a, b] = lookOf(p.character).hair;
+      for (let i = 0; i < 26; i++) drop(p.x + (Math.random() - 0.5) * 16, p.y - 26 - Math.random() * 9, (Math.random() - 0.5) * 2.4, -Math.random() * 1.6, css(i % 3 ? a : b), 40);
+    }
+    if (p.gone && !v.gone && v.bleed === 1) {
+      // out of time
+      this.flashes.push({ kind: 'burst', x: v.x, y: v.y - 14, age: 0, power: 1 });
+      for (let i = 0; i < 22; i++) drop(v.x, v.y - 14, (Math.random() - 0.5) * 3.4, -Math.random() * 2.6, i % 2 ? '#d0413c' : '#96283a', 36);
+    }
+    if (v.bleed && !p.bleed && !p.gone && !p.finished) {
+      this.flashes.push({ kind: 'burst', x: p.x, y: p.y - 14, age: 0, power: 0 });
+      for (let i = 0; i < 5; i++) this.marks.push({ x: p.x - 14 + i * 7, y: p.y - 8 - (i % 2) * 12, age: 0 });
+    }
+    if (p.bleed && !p.gone) {
+      // faster as time runs out, and easing off while standing still
+      const every = Math.max(4, Math.round(5 + (p.bleed / BLEED.time) * 13)) * (p.still > 10 ? 3 : 1);
+      if (this.tick % every === 0) drop(p.x - p.facing * 3 + (Math.random() - 0.5) * 8, p.y - 10 - Math.random() * 8, -p.vx * 0.003, 0.2, Math.random() < 0.6 ? '#d0413c' : '#96283a', 24);
+      if (p.still > 10 && this.tick % 9 === 0) this.marks.push({ x: p.x + (Math.random() - 0.5) * 24, y: p.y - 4 - Math.random() * 14, age: 0 });
+    }
+    Object.assign(v, { bald: p.bald, gone: p.gone > 0, bleed: p.bleed, x: p.x, y: p.y });
+  }
+
+  /** Scarf and snow for one fighter. */
+  private follow(p: Player, v: View) {
+    this.specials(p, v); this.afflictions(p, v);
+    if (p.gone) { for (const t of v.tail) { t.x = p.x; t.y = p.y - 17; } v.wasGrounded = false; return; }
+    if (p.grounded && !v.wasGrounded) {
+      const i = PLATFORMS.findIndex((f) => f.y === p.y && p.x + 6 > f.x && p.x - 6 < f.x + f.w);
+      if (i >= 0 && !this.knocks.has(i)) this.knock(i, p.action === 'land');
+      if (v.dropping) this.flashes.push({ kind: 'wave', x: p.x, y: p.y, age: 0, power: 0 });
+    }
+    v.dropping = p.dropping;
     // scarf: each point trails the one before it
     const neck = { x: p.x - p.facing * 5, y: p.y - 18 };
-    this.tail.forEach((t, i) => {
-      const lead = i ? this.tail[i - 1] : neck;
+    v.tail.forEach((t, i) => {
+      const lead = i ? v.tail[i - 1] : neck;
       t.x += -p.facing * 0.5 + Math.sin(this.tick / 11 + i) * 0.14;
       t.y += 0.45 - p.vy * 0.0012 - Math.min(0.75, Math.abs(p.vx) * 0.0045) + Math.sin(this.tick / 8 - i * 0.9) * 0.22;
       const dx = t.x - lead.x, dy = t.y - lead.y, d = Math.hypot(dx, dy) || 1, max = i ? 2.7 : 0.5;
       if (d > max) { t.x = lead.x + (dx / d) * max; t.y = lead.y + (dy / d) * max; }
     });
 
-    const kick = (n: number, speed: number) => {
-      for (let i = 0; i < n; i++) this.dust.push({ x: p.x + (Math.random() - 0.5) * 10, y: p.y, vx: (Math.random() - 0.5) * speed - p.vx * 0.002, vy: -Math.random() * speed * 0.6, life: 14 + Math.random() * 14 });
-    };
-    if (p.grounded && !this.wasGrounded) kick(9, 2);
-    else if (p.grounded && Math.abs(p.vx) > 90 && this.tick % 7 === 0) kick(2, 1);
-    this.wasGrounded = p.grounded;
-    this.dust = this.dust.filter((d) => { d.x += d.vx; d.y += d.vy; d.vy += 0.07; return --d.life > 0; });
+    if (p.action === 'land' && v.action !== 'land') {
+      this.flashes.push({ kind: 'wave', x: p.x, y: p.y, age: 0, power: 0 });
+      this.kick(p.x - 14, p.y, 10, 3, -0.8); this.kick(p.x + 14, p.y, 10, 3, 0.8);
+    } else if (p.grounded && !v.wasGrounded) this.kick(p.x, p.y, 9, 2);
+    else if (p.grounded && p.dash) this.kick(p.x, p.y, 2, 2, -p.facing * 0.6);
+    else if (p.grounded && Math.abs(p.vx) > 90 && this.tick % 7 === 0) this.kick(p.x, p.y, 2, 1);
+    v.wasGrounded = p.grounded; v.action = p.action;
   }
 
-  render(out: CanvasRenderingContext2D, p: Player, hud: Hud) {
+  render(out: CanvasRenderingContext2D, world: World, hud: Hud) {
+    const { fighters } = world, p = fighters[this.me];
+    this.shown = fighters;
     const { w, h } = this, cx = Math.round(this.camX), cy = Math.round(this.camY);
     const mid = this.camX + w / 2, mood = moodAt(mid), t = this.tick;
     const lift = this.camY + h - FLOOR - gentleGround(mid); // how far above the usual view we are
@@ -241,19 +397,33 @@ export class Scene {
     const seen = this.behind.map((b) => ({ b, x: Math.round(so + b.x * 0.5) - (b.s.img.width >> 1) })).filter(({ b, x }) => x < w && x > -b.s.img.width);
     work.fillStyle = css(SNOW[2]); work.fillRect(0, sy - 3, w, h);
     for (const { b, x } of seen) work.drawImage(b.s.img, x, sy - b.s.oy);
-    haze(0.3 + dark * 0.34);
-    out.globalAlpha = dark * 0.85;
+    haze(0.58 + dark * 0.16);
+    out.globalAlpha = dark * 0.5;
     for (const { b, x } of seen) if (b.s.glow) out.drawImage(b.s.glow, x, sy - b.s.oy);
     out.globalAlpha = 1;
 
     // The street itself: painted in daylight, then tinted to the hour
     const inView = this.solid.map((s) => ({ s: s.s, cool: s.cool, x: Math.round(s.x - s.s.ox - cx), y: s.y - s.s.oy - cy }))
       .filter((o) => o.x < w + 60 && o.x > -o.s.img.width - 60);
-    for (const o of inView) if (o.s.smoke) this.paintSmoke(work, o.x + o.s.ox + o.s.smoke.x, o.y + o.s.oy + o.s.smoke.y, t + o.s.img.width * 7);
-    for (let i = Math.max(0, Math.floor(cx / CHUNK)); i * CHUNK < cx + w && i < this.ground.length; i++) work.drawImage(this.ground[i], i * CHUNK - cx, GROUND_TOP - cy);
+    // Scenery is faded back a step; the ground and platforms keep full colour
     for (const o of inView) work.drawImage(o.s.img, o.x, o.y);
-    for (const b of this.planks) if (b.x - cx < w && b.x + b.img.width > cx) work.drawImage(b.img, b.x - cx, b.y - cy);
-    this.paintShadow(work, p, cx, cy);
+    work.globalCompositeOperation = 'source-atop'; work.globalAlpha = 0.24;
+    work.fillStyle = css(mood.haze); work.fillRect(0, 0, w, h);
+    work.globalAlpha = 1; work.globalCompositeOperation = 'destination-over';
+    for (let i = Math.max(0, Math.floor(cx / CHUNK)); i * CHUNK < cx + w && i < this.ground.length; i++) work.drawImage(this.ground[i], i * CHUNK - cx, GROUND_TOP - cy);
+    for (const o of inView) if (o.s.smoke) this.paintSmoke(work, o.x + o.s.ox + o.s.smoke.x, o.y + o.s.oy + o.s.smoke.y, t + o.s.img.width * 7);
+    work.globalCompositeOperation = 'source-over';
+    this.planks.forEach((b, i) => {
+      if (b.x - cx >= w || b.x + b.img.width <= cx) return;
+      const back = world.platforms.broken[i], k = this.knocks.get(i);
+      if (back > 60) return;
+      // a broken piece shimmers for a second before it is solid again
+      if (back) work.globalAlpha = (t >> 2) & 1 ? 0.5 : 0.25;
+      work.drawImage(b.cracked[world.platforms.damage[i] - 1] ?? b.img, b.x - cx, b.y - cy + (k ? (k.hard ? DIP[k.age] : Math.sign(DIP[k.age])) : 0));
+      work.globalAlpha = 1;
+    });
+    for (const s of this.shards) work.drawImage(s.img, s.sx, s.sy, SHARD, SHARD, Math.round(s.x) - cx, Math.round(s.y) - cy, SHARD, SHARD);
+    for (const f of fighters) if (!f.gone) this.paintShadow(work, f, cx, cy, world.platforms.broken);
     this.tint(work, this.lit.g, mood.ambient);
     out.drawImage(this.lit.c, 0, 0);
     work.clearRect(0, 0, w, h);
@@ -271,9 +441,20 @@ export class Scene {
     }
     out.globalCompositeOperation = 'source-over'; out.globalAlpha = 1;
 
-    this.paintPlayer(out, p, cx, cy, mix(0xffffff, mood.ambient, 0.5));
+    // your own racer goes on top
+    const light = mix(0xffffff, mood.ambient, 0.5);
+    const draw = (f: Player, i: number) => { if (!f.gone) this.paintPlayer(out, f, this.views[i] ??= newView(f), cx, cy, light); };
+    fighters.forEach((f, i) => { if (i !== this.me) draw(f, i); });
+    draw(p, this.me);
+    this.paintFlashes(out, cx, cy);
     out.fillStyle = css(mix(0xffffff, mood.ambient, 0.6));
-    for (const d of this.dust) out.fillRect(Math.round(d.x - cx), Math.round(d.y - cy), d.life > 14 ? 2 : 1, d.life > 14 ? 2 : 1);
+    const snow = out.fillStyle;
+    for (const d of this.dust) { out.fillStyle = d.c ?? snow; out.fillRect(Math.round(d.x - cx), Math.round(d.y - cy), d.life > 14 ? 2 : 1, d.life > 14 ? 2 : 1); }
+    for (const m of this.marks) { out.globalAlpha = clamp((40 - m.age) / 16); out.drawImage(this.effects.plus, Math.round(m.x) - cx - 3, Math.round(m.y) - cy - 3); }
+    out.globalAlpha = 1;
+    for (const o of world.projectiles) this.paintProjectile(out, o, cx, cy);
+
+    if (hud.boxes) this.paintBoxes(out, world, cx, cy);
 
     // Close to the camera
     const no = Math.round(w / 2 - mid * 1.35), ny = Math.round(h - 38 - lift * 1.1);
@@ -283,7 +464,8 @@ export class Scene {
     work.clearRect(0, 0, w, h);
 
     this.paintSnowfall(out, mid, t);
-    this.paintHud(out, p, hud);
+    for (const f of world.falcons) this.paintFalcon(out, f, fighters[f.to], cx, cy);
+    if (hud.choosing) this.paintSelect(out, p, hud); else { this.paintHud(out, p, hud); if (!p.finished) this.paintReels(out, fighters); }
   }
 
   /** Multiply src by a colour without touching its transparent parts. */
@@ -371,38 +553,245 @@ export class Scene {
     }
   }
 
-  private paintShadow(g: CanvasRenderingContext2D, p: Player, cx: number, cy: number) {
-    let y = groundAt(p.x);
-    for (const f of PLATFORMS) if (p.x > f.x && p.x < f.x + f.w && f.y >= p.y - 1 && f.y < y) y = f.y;
+  private paintShadow(g: CanvasRenderingContext2D, p: Player, cx: number, cy: number, broken: readonly number[]) {
+    let y = floorAt(p.x);
+    for (const [i, f] of PLATFORMS.entries()) if (!broken[i] && p.x > f.x && p.x < f.x + f.w && f.y >= p.y - 1 && f.y < y) y = f.y;
+    if (y === Infinity) return;   // nothing below but the pit
     const r = Math.max(3, 9 - (y - p.y) / 14);
     g.fillStyle = segmentAt(p.x).ice ? '#3a66a2' : '#4f639c'; g.globalAlpha = 0.45;
     g.fillRect(Math.round(p.x - r) - cx, y - cy, Math.round(r * 2), 2); g.fillRect(Math.round(p.x - r + 2) - cx, y - cy - 1, Math.round(r * 2 - 4), 4);
     g.globalAlpha = 1;
   }
 
-  private paintPlayer(out: CanvasRenderingContext2D, p: Player, cx: number, cy: number, light: number) {
-    const pose: Pose = p.finished ? 'cheer' : !p.grounded ? (p.vy < 40 ? 'rise' : 'fall') : Math.abs(p.vx) > 12 ? 'run' : 'idle';
-    const rate = pose === 'run' ? 5 : pose === 'cheer' ? 12 : 22;
-    const art = this.player[pose][Math.floor(this.tick / rate) % FRAMES[pose]][p.facing > 0 ? 'right' : 'left'];
+  private paintFlashes(out: CanvasRenderingContext2D, cx: number, cy: number) {
+    for (const f of this.flashes) {
+      if (f.kind === 'hoop') { if (f.age < 28 || f.age & 2) out.drawImage(this.effects.hoop, Math.round(f.x) - cx - 17, Math.round(f.y) - cy - 18 + (f.age < 6 ? 3 - (f.age >> 1) : 0)); continue; }
+      const img = (f.kind === 'wave' ? this.effects.wave : this.effects.burst[f.power])[Math.min(2, f.age >> 2)];
+      out.drawImage(img, Math.round(f.x) - cx - (img.width >> 1), Math.round(f.y) - cy - (f.kind === 'wave' ? img.height - 1 : img.height >> 1));
+    }
+  }
+
+  private paintProjectile(out: CanvasRenderingContext2D, o: Projectile, cx: number, cy: number) {
+    const x = Math.round(o.x) - cx, y = Math.round(o.y) - cy;
+    if (o.kind === 'hat') {
+      const img = this.effects.hat[Math.floor(o.age / 3) % 4], way = o.back ? -o.dir : o.dir;
+      out.fillStyle = css(SNOW[0]);
+      for (const [d, n] of [[-3, 9], [1, 13], [5, 7]]) out.fillRect(way > 0 ? x - 11 - n : x + 11, y + d, n, 1);
+      out.drawImage(img, x - (img.width >> 1), y - (img.height >> 1));
+      return;
+    }
+    // sound rings trailing behind the word
+    for (let k = 1; k <= 3; k++) {
+      const r = 8 - k * 2, rx = x - o.dir * (18 + k * 6 + (Math.floor(o.age / 4) % 3));
+      out.fillStyle = k % 2 ? '#b46cff' : '#ffffff';
+      for (let j = -r; j <= r; j++) out.fillRect(rx - o.dir * Math.round((j * j) / (r * 1.6)), y + j, 1, 1);
+    }
+    const img = o.dir > 0 ? this.effects.huh.right : this.effects.huh.left;
+    out.drawImage(img, x - (img.width >> 1), y - 9 + ((o.age >> 3) & 1));
+  }
+
+  /** In from the side, a hover at the top of every screen, then down onto the target, wherever that is. */
+  private paintFalcon(out: CanvasRenderingContext2D, f: Falcon, target: Player | undefined, cx: number, cy: number) {
+    const { flap, dive } = this.slots, { arrives, dives, strikes, leaves } = FALCONS, { w } = this;
+    const side = f.slot % 2 ? 1 : -1, bob = Math.sin((this.tick + f.slot * 17) / 9) * 3;
+    const hx = w / 2 + (f.slot - (f.of - 1) / 2) * Math.min(62, (w - 60) / f.of), hy = 58 + (f.slot % 2) * 12 + bob;
+    let x = hx, y = hy, img = flap[Math.floor((this.tick + f.slot * 5) / 5) % 4][side < 0 ? 'right' : 'left'];
+    if (f.age < arrives) {
+      const u = 1 - f.age / arrives, e = u * u;
+      x += side * e * (w / 2 + 60 + f.slot * 20); y -= e * 50;
+    } else if (f.age >= dives && target) {
+      // a short pull up, then faster and faster
+      const u = clamp((f.age - dives) / (strikes - dives)), e = u * u * u, tx = f.x - cx, ty = f.y - cy - 16, ahead = tx >= x ? 'right' : 'left';
+      if (f.age <= strikes) {
+        x += (tx - x) * e; y += (ty - y) * e - Math.sin(u * Math.PI) * 12;
+        img = dive[Math.abs(tx - hx) > 90 ? 1 : 0][ahead];
+      } else { const go = f.age - strikes; x = tx + (ahead === 'right' ? 1 : -1) * go * 4; y = ty - go * go * 0.14; img = flap[Math.floor(this.tick / 3) % 4][ahead]; }
+    } else if (f.age >= dives) { const go = (f.age - dives) / (leaves - dives); y -= go * go * 160; }
+    out.drawImage(img, Math.round(x) - (img.width >> 1), Math.round(y) - (img.height >> 1));
+  }
+
+  /** The slot machine square: your own if you were drawn in, or Jewca's, which everyone sees. */
+  private paintReels(out: CanvasRenderingContext2D, fighters: Player[]) {
+    const p = fighters[this.me], buyer = fighters.find((f) => f.reel);
+    if (p.spin) {
+      const { share, time } = DEBT[p.owed];
+      this.paintReel(out, SPIN.time - p.spin, SPIN.stop, p.owed, SPIN.time, 'Group buy', `Slowed ${Math.round((1 - share) * 100)}% for ${time / 60}s`, 'min');
+    } else if (buyer) {
+      this.paintReel(out, REEL.time - buyer.reel, REEL.stop, buyer.rolled, REEL.time, buyer === p ? 'Group buy' : `${buyer.character} group buy`, buyer.rolled === 1 ? '1 person gets drawn in' : `${buyer.rolled} people get drawn in`, 'max');
+    }
+  }
+
+  private paintReel(out: CanvasRenderingContext2D, frame: number, stop: number, symbol: number, total: number, title: string, result: string, rare: 'max' | 'min') {
+    const { panel } = this.slots, symbols = [...this.slots.symbols, rare === 'max' ? this.slots.maxWin : this.slots.minWin], t = this.tick, done = frame >= stop, hit = done && symbol === SYMBOLS, best = hit && rare === 'max', worst = hit && rare === 'min';
+    // drops in from above, and lifts away at the end
+    const drop = Math.max(0, 1 - frame / 8, 1 - (total - frame) / 6), x = Math.round((this.w - 84) / 2), y = 39 - Math.round(drop * drop * 130) + (worst && frame < stop + 18 ? ((t >> 1) & 1) * 2 - 1 : 0);
+    if (best) for (let k = 0; k < 16; k++) {
+      const a = (k * Math.PI) / 8 + t / 40, near = 50, far = 62 + ((t >> 2) + k * 3) % 12;
+      for (let r = near; r < far; r += 2) { out.fillStyle = k % 2 ? '#ffe08f' : '#f080dc'; out.fillRect(Math.round(x + 42 + Math.cos(a) * r), Math.round(y + 42 + Math.sin(a) * r), 2, 2); }
+    }
+    out.drawImage(panel[frame > 6 && frame < 26 ? 1 : 0], x, y);
+    // the reel turns downwards
+    const at = reelAt(frame, stop, symbol), whole = Math.floor(at), part = Math.round((at - whole) * REEL_H);
+    out.save(); out.beginPath(); out.rect(x + REEL_X, y + REEL_Y, REEL_W, REEL_H); out.clip();
+    for (const k of [0, 1]) out.drawImage(symbols[(whole + k) % SYMBOLS], x + REEL_X, y + REEL_Y + part - k * REEL_H);
+    out.restore();
+    for (let k = 0; k < 9; k++) { out.fillStyle = (k + (t >> (done ? 2 : 3))) % (done ? 2 : 3) ? '#8f5328' : worst ? '#ff5a4c' : '#ffe59a'; out.fillRect(x + 8 + k * 8, y + 17, 3, 3); }
+    if (done && (t >> 2) & 1) { out.fillStyle = best ? '#ffb0ec' : worst ? '#ff5a4c' : '#ffe08f'; for (const [a, b, c, d] of [[-2, -2, 44, 2], [-2, 34, 44, 2], [-2, 0, 2, 34], [40, 0, 2, 34]]) out.fillRect(x + REEL_X + a, y + REEL_Y + b, c, d); }
+    const mid = x + PANEL_W / 2 - 4;
+    // the result takes the title's place, so nothing covers the racers
+    drawText(out, best ? 'Max win! 5 people and 3s invincible' : worst ? `Min win! ${result}, then out` : done ? result : title, mid, y - 11, 1, best ? '#ffb0ec' : worst ? '#ff8a78' : done ? '#ffffff' : '#ffe08f');
+  }
+
+  /** For testing: blue where fighters can be hit, red where attacks land, green for what can be broken. */
+  private paintBoxes(out: CanvasRenderingContext2D, { fighters, strikes, projectiles, platforms: { broken } }: World, cx: number, cy: number) {
+    const ice = PLATFORMS.flatMap((f, i) => (breakable(f) && !broken[i] ? platformBoxes(f) : []));
+    const all = [...ice.map((box) => ({ box, c: '#2fe0a0' })), ...fighters.filter((f) => !f.gone).map((f) => ({ box: hurtBox(f), c: f.guard ? '#9a6cc8' : '#4aa8ff' })), ...strikes.map(({ box }) => ({ box, c: '#ff3b3b' })), ...projectiles.map((o) => ({ box: projectileBox(o), c: '#ff3b3b' }))];
+    for (const { box: b, c } of all) {
+      const x = Math.round(b.x) - cx, y = Math.round(b.y) - cy;
+      out.fillStyle = c; out.globalAlpha = 0.3; out.fillRect(x, y, b.w, b.h); out.globalAlpha = 1;
+      out.fillRect(x, y, b.w, 1); out.fillRect(x, y + b.h - 1, b.w, 1); out.fillRect(x, y, 1, b.h); out.fillRect(x + b.w - 1, y, 1, b.h);
+    }
+  }
+
+  private paintPlayer(out: CanvasRenderingContext2D, p: Player, view: View, cx: number, cy: number, light: number) {
+    if (p.slow || p.debt) light = mix(light, 0x86b8ff, 0.55);   // chilled while slowed
+    const { effects } = this, px = Math.round(p.x) - cx, py = Math.round(p.y) - cy;
+    const kind = ULTS[p.character]?.kind, timing = kind && ULT_FRAMES[kind];
+    // flickers while changing, and again just before changing back
+    const rhino = kind === 'rhino' && p.action === 'ult' && !p.rhino ? (p.actionFrame >> 2) & 1 : p.rhino && p.rhino < 45 ? (this.tick >> 2) & 1 : p.rhino;
+    const hoops = kind === 'hoops' && p.action === 'ult' && !p.hoops ? (p.actionFrame >> 2) & 1 : p.hoops && p.hoops < 45 && p.action !== 'dunk' && p.action !== 'slam' ? (this.tick >> 2) & 1 : p.hoops;
+    const pulling = p.spin >= SPIN.time - SPIN.pull;   // drawn in, and still at the lever
+    const pose: Pose = p.finished ? 'cheer' : p.stun ? 'hurt' : p.action === 'ult' ? (kind === 'hoops' ? 'cheer' : kind === 'huh' || kind === 'rhino' || kind === 'falcons' ? 'shout' : kind !== 'slots' || (p.actionFrame > 6 && p.actionFrame < 26) ? 'punch' : 'idle') : pulling ? (p.spin > SPIN.time - 26 && p.spin < SPIN.time - 6 ? 'punch' : 'idle') : p.action === 'dunk' ? 'smash' : p.action === 'slam' ? 'land' : p.action !== 'none' ? p.action : p.dash ? 'dash' : !p.grounded ? (p.vy < 40 ? 'rise' : 'fall') : Math.abs(p.vx) > 12 ? 'run' : 'idle';
+    const rate = pose === 'run' ? (p.rhino ? 3 : 5) : pose === 'cheer' ? 12 : 22;
+    const atSlots = pulling || (kind === 'slots' && p.action === 'ult');
+    const at = atSlots && pose === 'punch' ? 1 : p.action === 'ult' && timing && (pose === 'punch' || pose === 'shout')
+      ? (p.actionFrame < timing.hit ? 0 : pose === 'shout' || p.actionFrame < timing.over + 4 ? 1 : 2)
+      : pose === 'punch' ? (p.actionFrame < PUNCH.hit ? 0 : p.actionFrame < PUNCH.over ? 1 : 2)
+      : pose === 'charge' ? (p.grounded && Math.abs(p.vx) > 12 ? Math.floor(this.tick / 6) % FRAMES.charge : 0)
+      : pose === 'smash' ? (p.action === 'dunk' || p.actionFrame < SMASH.windup ? 0 : 1) : Math.floor(this.tick / rate) % FRAMES[pose];
+    const art = playerArt(p.character, rhino === p.rhino && hoops === p.hoops ? p : { ...p, rhino, hoops })[pose][at][p.facing > 0 ? 'right' : 'left'];
+
+    if (atSlots) {
+      const img = this.slots.machine[pose === 'punch' ? 1 : 0][p.facing > 0 ? 'left' : 'right'];
+      out.drawImage(img, px + p.facing * 25 - (img.width >> 1), py - img.height + 2);
+    }
 
     const { w, h } = this;
     const { g: work } = this.work;
     // scarf, outlined, behind the body
-    for (const pass of [2, 0] as const) {
-      this.tail.forEach((t, i) => {
+    const { scarf } = lookOf(p.character);
+    if (!hoops) for (const pass of [2, 0] as const) {
+      view.tail.forEach((t, i) => {
         const r = pass ? 5 : 3;
-        work.fillStyle = pass ? SCARF_COLORS[2] : SCARF_COLORS[i % 3 === 2 ? 1 : 0];
+        work.fillStyle = css(pass ? OUTLINE : scarf[i % 3 === 2 ? 2 : 0]);
         work.fillRect(Math.round(t.x - cx) - (r >> 1), Math.round(t.y - cy) - (r >> 1), r, r);
       });
     }
     this.tint(work, this.lit.g, light);
     out.drawImage(this.lit.c, 0, 0); work.clearRect(0, 0, w, h);
+    if (p.stun) this.paintStars(out, px, py, false);
+    this.paintCoins(out, p, px, py, false);
 
     const g = this.body.g;
     g.globalCompositeOperation = 'copy'; g.drawImage(art, 0, 0);
     g.globalCompositeOperation = 'multiply'; g.fillStyle = css(light); g.fillRect(0, 0, PLAYER_W, PLAYER_H);
     g.globalCompositeOperation = 'destination-in'; g.drawImage(art, 0, 0);
     out.drawImage(this.body.c, Math.round(p.x) - cx - (PLAYER_W >> 1), Math.round(p.y) - cy - PLAYER_FOOT + 1);
+
+    if (pose === 'punch' && at === 1 && p.action === 'punch') out.drawImage(effects.swoosh[p.power][p.facing > 0 ? 'right' : 'left'], p.facing > 0 ? px + 11 : px - 27, py - 23);
+    if (kind === 'scissors' && p.action === 'ult') {
+      // held back open, then snipping
+      const shut = at === 1 && (p.actionFrame >> 1) & 1, img = effects.scissors[shut || at === 2 ? 1 : 0][p.facing > 0 ? 'right' : 'left'], [ahead, up] = FIST.punch[at];
+      out.drawImage(img, p.facing > 0 ? px + ahead - 5 : px - ahead + 5 - img.width, py - up - 9);
+    }
+    if (hoops) {
+      // dribbling on the ground, in hand for everything else
+      const f = p.frame % HOOPS.dribble, held: Partial<Record<Pose, [number, number]>> = { rise: [8, 22], fall: [10, 22], cheer: [0, 34], charge: [-9, 15], punch: FIST.punch[at], dash: [-7, 9], hurt: [9, 20], smash: [5, 32], land: [9, 5] };
+      const [ahead, up] = held[pose] ?? [11, 4 + Math.round(9 * Math.abs(Math.cos((f / HOOPS.dribble) * Math.PI)))];
+      out.drawImage(effects.ball[(this.tick >> 3) & 1], px + ahead * p.facing - 5, py - up - 5);
+    }
+    const power = fistPower(p);
+    if (power && (pose === 'charge' || pose === 'punch')) {
+      const [ahead, up] = FIST[pose][pose === 'punch' ? at : 0], shake = power === 2 && pose === 'charge' ? (this.tick >> 1) & 1 : 0;
+      const x = px + ahead * p.facing + (p.facing < 0 ? -1 : 0) + shake, y = py - up + 1;
+      const since = p.actionFrame - (power === 2 ? CHARGE.purple : CHARGE.red);
+      const img = effects.fist[power][pose === 'punch' || (this.tick >> 3) & 1 ? 1 : 0];
+      if (pose === 'charge') {
+        // a flash on reaching a stage, then sparks drawn in to the fist
+        if (since < 8) { const b = effects.burst[power][since < 4 ? 1 : 0]; out.drawImage(b, x - (b.width >> 1), y - (b.height >> 1)); }
+        for (let i = 0; i < 3 + power * 2; i++) {
+          const t = ((this.tick / 22 + i * 0.37) % 1), a = i * 2.4 + Math.floor(this.tick / 22 + i * 0.37), d = (1 - t) * (9 + power * 3) + 3;
+          out.fillStyle = css(effects.sparks[power][1 + (i % 3)]); out.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d), 1, 1);
+        }
+      }
+      out.drawImage(img, x - (img.width >> 1), y - (img.height >> 1));
+    }
+    if (pose === 'smash' && at === 1) for (const [x, y, n] of [[-9, 34, 12], [0, 44, 14], [8, 36, 10]]) { out.fillStyle = css(SNOW[0]); out.fillRect(px + x, py - y, 1, n); out.fillStyle = css(SNOW[4]); out.fillRect(px + x + 1, py - y + 2, 1, n - 2); }
+    if (pose === 'dash') for (const [y, n] of [[25, 12], [16, 18], [7, 14]]) {
+      const x = p.facing > 0 ? px - 14 - n : px + 14, off = (DASH.frames - p.dash) * p.facing;
+      out.fillStyle = css(SNOW[0]); out.fillRect(x - off, py - y, n, 1); out.fillStyle = css(SNOW[4]); out.fillRect(x - off, py - y + 1, n - 4, 1);
+    }
+    if (p.stun) this.paintStars(out, px, py, true);
+    this.paintCoins(out, p, px, py, true);
+    if (p.shield) this.paintShield(out, p, px, py);
+    if (p.confused) for (let i = 0; i < 3; i++) {
+      const a = this.tick / 13 + i * 2.1, near = Math.sin(a) > 0;
+      drawText(out, '?', px + Math.round(Math.cos(a) * 14), py - 48 + Math.round(Math.sin(a) * 4) + ((this.tick >> 3) + i & 1), 1, near ? '#e6c8ff' : '#b46cff');
+    }
+    if (p.buys && !p.finished) drawText(out, `x${p.buys}`, px, py - (p.stun || p.confused ? 62 : 49) - ((this.tick >> 3) & 1), 1, '#ffe08f');
+    if (p.debt) {
+      const { time } = DEBT[p.owed], y = py - (p.stun || p.confused ? 60 : 46) - (p.bleed ? 8 : 0);
+      out.fillStyle = css(OUTLINE); out.fillRect(px - 11, y - 1, 22, 4);
+      out.fillStyle = p.owed === SYMBOLS ? ((this.tick >> 3) & 1 ? '#ff8a78' : '#d0413c') : '#f5bd3f'; out.fillRect(px - 10, y, Math.ceil((p.debt / time) * 20), 2);
+    }
+    if (p.bleed) {
+      // time left in red, and how close standing still is to healing in green
+      const y = py - (p.stun || p.confused ? 60 : 46), n = Math.ceil((p.bleed / BLEED.time) * 20), low = p.bleed < 180 && (this.tick >> 3) & 1;
+      out.fillStyle = css(OUTLINE); out.fillRect(px - 11, y - 1, 22, p.still ? 7 : 4);
+      out.fillStyle = low ? '#ffffff' : '#d0413c'; out.fillRect(px - 10, y, n, 2);
+      if (p.still) { out.fillStyle = '#86c264'; out.fillRect(px - 10, y + 3, Math.round((p.still / BLEED.heal) * 20), 2); }
+    }
+  }
+
+  /** Jewca's coins: one for each person who can still be drawn in. */
+  private paintCoins(out: CanvasRenderingContext2D, p: Player, px: number, py: number, near: boolean) {
+    if (p.finished) return;
+    for (let i = 0; i < p.buys; i++) {
+      const a = this.tick / 20 + (i * Math.PI * 2) / p.buys, s = Math.sin(a), img = this.slots.coin[(Math.floor(this.tick / 6) + i) % 4];
+      if (s >= 0 === near) out.drawImage(img, Math.round(px + Math.cos(a) * 21) - 6, Math.round(py - 17 + s * 7) - 6);
+    }
+  }
+
+  /** The max win's shield: a turning ring of gold and pink, blinking when nearly gone. */
+  private paintShield(out: CanvasRenderingContext2D, p: Player, px: number, py: number) {
+    if (p.shield < SHIELD / 4 && (this.tick >> 2) & 1) return;
+    for (let i = 0; i < 36; i++) {
+      const a = (i * Math.PI) / 18 + this.tick / 30;
+      const x = Math.round(px + Math.cos(a) * 18), y = Math.round(py - 17 + Math.sin(a) * 23);
+      out.fillStyle = i % 6 < 3 ? '#cd8a2c' : '#8a48d8'; out.fillRect(x, y + 1, 3, 2);
+      out.fillStyle = i % 6 < 3 ? '#ffd257' : '#f080dc'; out.fillRect(x, y, 3, 2);
+    }
+  }
+
+  /** Stars circling a dazed head. The far half is drawn before the body, the near half after. */
+  private paintStars(out: CanvasRenderingContext2D, px: number, py: number, near: boolean) {
+    for (let i = 0; i < 4; i++) {
+      const a = this.tick / 8 + (i * Math.PI) / 2, s = Math.sin(a);
+      if (s >= 0 === near) out.drawImage(this.effects.star, px - 2 + Math.round(Math.cos(a) * 14), py - 38 + Math.round(s * 4));
+    }
+  }
+
+  /** How long until the ultimate is ready. */
+  private paintUltimate(out: CanvasRenderingContext2D, p: Player, touch: boolean) {
+    const u = ULTS[p.character];
+    if (!u) return;
+    // while a long one is going, the bar shows what is left of it
+    const busy = p.rhino / RHINO.time || p.hoops / HOOPS.time || (p.buys && p.buyTime / BUY.time);
+    const full = 34, n = Math.round(full * (busy || 1 - p.ultWait / u.cooldown)), ready = !p.ultWait && !busy;
+    out.fillStyle = '#2a2140'; out.fillRect(10, 20, full + 4, 7);
+    out.fillStyle = '#4f639c'; out.fillRect(12, 22, full, 3);
+    out.fillStyle = ready ? ((this.tick >> 4) & 1 ? '#ffe08f' : '#f5bd3f') : busy ? '#ea6350' : '#b46cff'; out.fillRect(12, 22, n, 3);
+    drawText(out, touch ? 'Star' : 'Shift', 12 + full / 2, 10, 1, ready ? '#ffe08f' : '#b4c8ee');
   }
 
   private paintSnowfall(out: CanvasRenderingContext2D, mid: number, t: number) {
@@ -417,8 +806,45 @@ export class Scene {
     out.globalAlpha = 1;
   }
 
+  /** The racers in their windows, with the chosen one waiting in the street below. */
+  private paintSelect(out: CanvasRenderingContext2D, p: Player, hud: Hud) {
+    const { w, h } = this;
+    drawText(out, 'Choose your racer', w / 2, titleY(h), 2, '#ffffff');
+    ROSTER.forEach((name, i) => {
+      const chosen = name === p.character, c = cardAt(i, w, h);
+      out.drawImage(chosen ? this.cards[i].lit : this.cards[i].idle, c.x - CARD_OX, c.y - CARD_OY - (chosen ? 1 : 0));
+      if (!chosen && hud.party?.taken.includes(name)) {
+        out.fillStyle = '#1c1636'; out.globalAlpha = 0.55; out.fillRect(c.x, c.y, CARD_W, CARD_H); out.globalAlpha = 1;
+        drawText(out, 'Taken', c.x + CARD_W / 2, c.y + 18, 1, '#ffe08f');
+      }
+    });
+    out.fillStyle = '#1c1636'; out.globalAlpha = 0.5; const top = h - 11 - hud.notes.length * 12; out.fillRect(0, top, w, hud.notes.length * 12 + 6); out.globalAlpha = 1;
+    hud.notes.forEach((n, i) => drawText(out, n, w / 2, top + 5 + i * 12));
+  }
+
+  /** Names over the other racers, and their marks on the road. */
+  private paintRivals(out: CanvasRenderingContext2D, me: Player) {
+    const cx = Math.round(this.camX), cy = Math.round(this.camY), left = Math.round((this.w - 132) / 2);
+    for (const f of this.shown) if (f !== me) {
+      const look = lookOf(f.character), x = Math.round(f.x) - cx, mark = left + Math.round(clamp(f.x / GOAL_X) * 132);
+      if (!f.gone && x > -20 && x < this.w + 20) drawText(out, f.character, x, Math.round(f.y) - cy - (f.bleed || f.debt || f.buys ? (f.stun || f.confused ? 74 : 60) + (f.bleed && f.debt ? 8 : 0) : f.stun || f.confused ? 62 : 50));
+      out.fillStyle = '#2a2140'; out.fillRect(mark - 2, 19, 5, 5); out.fillStyle = css(look.scarf[0]); out.fillRect(mark - 1, 20, 3, 3);
+    }
+  }
+
+  private paintResults(out: CanvasRenderingContext2D, p: Player, hud: Hud) {
+    const { w } = this, done = this.shown.filter((f) => f.place).sort((a, b) => a.place - b.place), rows = done.length > 6 ? Math.ceil(done.length / 2) : done.length;
+    out.fillStyle = '#1c1636'; out.globalAlpha = 0.6; out.fillRect(0, 28, w, 42 + rows * 11 + hud.notes.length * 12); out.globalAlpha = 1;
+    drawText(out, p.place === 1 ? 'You win!' : `You came ${ordinal(p.place)}`, w / 2, 36, 3, '#ffe08f');
+    done.forEach((f, i) => drawText(out, `${f.place} ${f.character} ${clock(f.finishedAt / 60)}`, w / 2 + (done.length > rows ? (i < rows ? -70 : 70) : 0), 66 + (i % rows) * 11, 1, f === p ? '#ffe08f' : '#ffffff'));
+    hud.notes.forEach((n, i) => drawText(out, n, w / 2, 70 + rows * 11 + i * 12));
+  }
+
   private paintHud(out: CanvasRenderingContext2D, p: Player, hud: Hud) {
     const { w, h } = this, t = this.tick;
+
+    if (hud.party) this.paintRivals(out, p);
+    if (!p.finished) this.paintUltimate(out, p, hud.touch);
 
     // progress along the road, one mark per zone
     const bw = 132, bx = Math.round((w - bw) / 2), by = 12, at = (x: number) => bx + Math.round((clamp(x / GOAL_X)) * bw);
@@ -426,23 +852,34 @@ export class Scene {
     out.fillStyle = '#7d8fc4'; out.fillRect(bx, by, bw + 1, 2);
     out.fillStyle = '#ffffff'; out.fillRect(bx, by, at(p.x) - bx, 2);
     for (const z of ZONES.slice(1)) { out.fillStyle = '#2a2140'; out.fillRect(at(z.x), by - 2, 1, 6); }
-    out.fillStyle = '#2a2140'; out.fillRect(at(p.x) - 3, by - 4, 7, 9); out.fillStyle = '#d0413c'; out.fillRect(at(p.x) - 2, by - 3, 5, 4); out.fillStyle = '#f6efe2'; out.fillRect(at(p.x) - 2, by + 1, 5, 3);
+    out.fillStyle = '#2a2140'; out.fillRect(at(p.x) - 3, by - 4, 7, 9); const look = lookOf(p.character);
+    out.fillStyle = css(look.scarf[0]); out.fillRect(at(p.x) - 2, by - 3, 5, 4); out.fillStyle = css(look.skin[0]); out.fillRect(at(p.x) - 2, by + 1, 5, 3);
 
+    if (hud.party?.notice) drawText(out, hud.party.notice, w / 2, h - 18);
+    if (p.finished && hud.party) { this.paintResults(out, p, hud); return; }
     if (p.finished) {
       out.fillStyle = '#1c1636'; out.globalAlpha = 0.5; out.fillRect(0, h * 0.24, w, 82); out.globalAlpha = 1;
-      const s = hud.time, clock = `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
       drawText(out, 'Home at last!', w / 2, h * 0.24 + 12, 3, '#ffe08f');
-      drawText(out, `You reached the lodge in ${clock}`, w / 2, h * 0.24 + 42);
-      drawText(out, hud.touch ? 'Tap to walk it again' : 'Press R to walk it again', w / 2, h * 0.24 + 60);
+      drawText(out, `You reached the lodge in ${clock(hud.time)}`, w / 2, h * 0.24 + 42);
+      drawText(out, hud.touch ? 'Tap to choose a racer' : 'R to walk it again, Esc to change racer', w / 2, h * 0.24 + 60);
       return;
     }
 
     const zone = zoneIndexAt(p.x);
     if (zone !== this.card.zone) this.card = { zone, at: t };
+    if (hud.party && (hud.party.count || p.frame < 45)) {
+      const n = Math.ceil(hud.party.count / 60);
+      drawText(out, n ? String(n) : 'Go!', w / 2, 52, 5, n ? '#ffffff' : '#ffe08f');
+      this.card.at = t;
+      return;
+    }
     if (!hud.started) {
       drawText(out, 'Snowy Cottage', w / 2, 34, 3, '#ffffff');
-      drawText(out, hud.touch ? 'Use the buttons to move and jump' : 'Arrows or A D to move', w / 2, 68);
-      if (!hud.touch) { drawText(out, 'Space to jump, twice in the air', w / 2, 80); drawText(out, 'Down to drop through ledges', w / 2, 92); }
+      drawText(out, hud.touch ? 'Double tap left or right to dash' : 'Arrows to move, Up to jump', w / 2, 68);
+      if (!hud.touch) { drawText(out, 'Double tap left or right to dash', w / 2, 80); drawText(out, 'Space to punch, hold to charge', w / 2, 92); }
+      drawText(out, 'Down in the air to smash', w / 2, hud.touch ? 80 : 104);
+      if (hud.touch) drawText(out, 'Hold punch to charge it', w / 2, 92);
+      if (ULTS[p.character]) drawText(out, hud.touch ? 'Star for your ultimate' : 'Shift for your ultimate', w / 2, hud.touch ? 104 : 116);
       this.card.at = t;
       return;
     }

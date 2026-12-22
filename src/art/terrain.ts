@@ -1,4 +1,4 @@
-import { GROUND, LEVEL_WIDTH, groundAt, segmentAt, ZONES } from '../level.ts';
+import { GROUND, LEVEL_WIDTH, PITS, groundAt, pitAt, segmentAt, ZONES, type Pit } from '../level.ts';
 import { COOL_STONE, SNOW, WARM_STONE, icicles, snowCap, stone } from './materials.ts';
 import { Surface, clamp, fbm, hash, lerp, mix, noise, pick, smooth } from './surface.ts';
 
@@ -68,12 +68,45 @@ function shoreDistance(x: number) {
   return Math.min(x - GROUND[i].x, (GROUND[i + 1]?.x ?? LEVEL_WIDTH) - x);
 }
 
+const ABYSS = 0x1c1636;
+
+/** The far wall of a pit, sinking into the dark in steps. */
+function pitPixel(x: number, y: number, h: Pit, ice: boolean) {
+  const d = y - Math.max(groundAt(h.x - 1), groundAt(h.x + h.w)), back = -7 - noise(x / 13, 0, 2) * 5;
+  if (d < back) return -1;
+  if (d < -3 + noise(x / 4, 0, 71) * 3) return pick(SNOW, 0.12 + (d - back) * 0.05);
+  const wall = ice ? pick(ICE, 0.25 + fbm(x / 9, y / 16, 72) * 0.7) : stone(COOL_STONE, 73, 8, 13)(x, y);
+  const side = Math.min(x - h.x, h.x + h.w - 1 - x), dark = 0.3 + d / 62 + (side < 5 ? 0.15 : 0) + (noise(x / 5, y / 4, 74) - 0.5) * 0.14;
+  return mix(wall, ABYSS, Math.round(clamp(dark) * 7) / 7);
+}
+
+/** Broken stone or ice down each side of a pit, with snow over the lip. */
+function pitEdges(s: Surface, x0: number, h: Pit, n: number) {
+  if (h.x > x0 + CHUNK + 40 || h.x + h.w < x0 - 40) return;
+  const ice = !!segmentAt(h.x).ice, rock = stone(h.x > ZONES[3].x && h.x < ZONES[4].x ? COOL_STONE : WARM_STONE, n + 80, 7, 9);
+  for (const d of [-1, 1]) {
+    const edge = d < 0 ? h.x - 1 : h.x + h.w, top = groundAt(edge) - GROUND_TOP;
+    for (let y = top; y < DEPTH; y++) {
+      const w = 7 + (Math.floor(y / 7) & 1) * 4 + Math.round(hash(Math.floor(y / 7), n, 81) * 3);
+      for (let k = 0; k < w; k++) {
+        const x = edge + d * k, c = ice ? pick(ICE, 0.1 + k / w * 0.4 + fbm((x) / 5, y / 9, 82) * 0.5) : rock(x, y);
+        s.set(x - x0, y, k === 0 ? 0x2a2140 : mix(c, ABYSS, Math.round(clamp((y - top) / 95) * 6) / 6));
+      }
+    }
+    const l = (d < 0 ? edge - 17 : edge - 3) - x0, r = (d < 0 ? edge + 4 : edge + 18) - x0;
+    icicles(s, d < 0 ? r - 5 : l, d < 0 ? r : l + 5, () => top + 3, 10, n + 83);
+    snowCap(s, l, r, top + 2, 5, n + 84);
+  }
+}
+
 function paintChunk(x0: number) {
   const s = new Surface(CHUNK, DEPTH);
   for (let x = 0; x < CHUNK; x++) {
     const seg = segmentAt(x0 + x), soft = softTop(x0 + x);
     const shore = seg.ice ? shoreDistance(x0 + x) : 0;
+    const hole = pitAt(x0 + x);
     for (let y = Math.max(0, seg.y - GROUND_TOP - 14); y < DEPTH; y++) {
+      if (hole) { const c = pitPixel(x0 + x, y + GROUND_TOP, hole, !!seg.ice); if (c >= 0) s.set(x, y, c); continue; }
       const c = groundPixel(x0 + x, y + GROUND_TOP, seg.y, soft, !!seg.ice && shore > 5 + Math.max(0, y + GROUND_TOP - seg.y) * 0.95 + noise(y / 3, x0 / CHUNK, 44) * 7);
       if (c >= 0) s.set(x, y, c);
     }
@@ -81,7 +114,7 @@ function paintChunk(x0: number) {
   // Stone edging wherever the ground steps up or down
   for (let i = 1; i < GROUND.length; i++) {
     const a = GROUND[i - 1].y, b = GROUND[i].y, up = b < a, edge = GROUND[i].x - x0;
-    if (edge < -30 || edge > CHUNK + 30) continue;
+    if (edge < -30 || edge > CHUNK + 30 || pitAt(GROUND[i].x)) continue;
     const hi = Math.min(a, b) - GROUND_TOP, lo = Math.max(a, b) - GROUND_TOP;
     const wall = stone(GROUND[i].x > ZONES[3].x && GROUND[i].x < ZONES[4].x ? COOL_STONE : WARM_STONE, i, 7, 9);
     for (let y = hi; y < lo + 5; y++) {
@@ -97,6 +130,7 @@ function paintChunk(x0: number) {
     icicles(s, up ? l + 1 : r - 7, up ? l + 7 : r - 1, () => hi + 4, 9, i);
     snowCap(s, up ? edge - 24 : edge - 4, up ? edge + 5 : edge + 26, lo + 3, 7, i + 40);
   }
+  PITS.forEach((h, n) => pitEdges(s, x0, h, n));
   return s.toCanvas();
 }
 

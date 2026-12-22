@@ -1,27 +1,30 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BUILDINGS, buildingWidth } from '../src/buildings.ts';
-import { GOAL_X, HOUSES, LEVEL_WIDTH, PLATFORMS, groundAt } from '../src/level.ts';
-import { BODY, createPlayer, step, type Input } from '../src/physics.ts';
+import { GOAL_X, HOUSES, LEVEL_WIDTH, PITS, PLATFORMS, PROPS, floorAt, groundAt, pitAt } from '../src/level.ts';
+import { BODY, NO_INPUT, createPlayer, step, type Input } from '../src/physics.ts';
 
-const idle: Input = { left: false, right: false, down: false, jump: false };
+const idle: Input = NO_INPUT;
 
-/** Runs right and jumps only when something blocks the way. */
+/** Runs right and jumps only for a wall or a gap. */
 function runToEnd() {
   const p = createPlayer();
-  let hold = 0;
+  let hold = 0, falls = 0;
   for (let i = 0; i < 60 * 180 && !p.finished; i++) {
     const wall = groundAt(p.x + BODY.half + 10) < p.y - 1;
-    if (hold > 0) hold--; else if (wall && p.grounded) hold = 20;
+    const on = p.x + 2, gap = floorAt(on) === Infinity && !PLATFORMS.some((f) => f.y === p.y && on < f.x + f.w && on > f.x);
+    if (hold > 0) hold--; else if ((wall || gap) && p.grounded) hold = 24;
+    if (p.gone === 1) falls++;
     step(p, { ...idle, right: true, jump: hold > 0 });
   }
-  return p;
+  return { ...p, falls };
 }
 
 test('the map can be finished with single jumps only', () => {
   const p = runToEnd();
   assert.ok(p.finished, `stopped at x=${p.x.toFixed(0)}`);
   assert.ok(Math.abs(p.x - GOAL_X) < 20);
+  assert.equal(p.falls, 0);
 });
 
 test('the same inputs give the same run', () => assert.deepEqual(runToEnd(), runToEnd()));
@@ -56,5 +59,14 @@ test('houses stand on level ground inside the map', () => {
     const w = buildingWidth(BUILDINGS[h.kind]);
     assert.ok(h.x >= 0 && h.x + w <= LEVEL_WIDTH);
     assert.equal(groundAt(h.x), groundAt(h.x + w), `${h.kind} at x=${h.x}`);
+  }
+});
+
+test('pits are clear of houses, props and legs, and never at the start or the lodge', () => {
+  for (const h of PITS) {
+    for (const b of HOUSES) assert.ok(b.x + buildingWidth(BUILDINGS[b.kind]) <= h.x || b.x >= h.x + h.w, `${b.kind} at ${b.x}`);
+    for (const [kind, x] of PROPS) assert.ok(x < h.x - 8 || x > h.x + h.w + 8, `${kind} at ${x}`);
+    for (const f of PLATFORMS) if (f.kind === 'plank' || f.kind === 'crates') assert.ok(f.x + f.w <= h.x || f.x >= h.x + h.w, `${f.kind} at ${f.x}`);
+    assert.ok(!pitAt(GOAL_X) && h.x > 600);
   }
 });

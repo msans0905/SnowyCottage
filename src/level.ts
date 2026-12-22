@@ -42,6 +42,19 @@ export function segmentAt(x: number): GroundSegment {
 }
 export const groundAt = (x: number) => segmentAt(x).y;
 
+export interface Pit { x: number; w: number }
+
+/** Holes in the ground. Fall in and you are dropped back from the sky. Keep houses and props clear of them. */
+export const PITS: Pit[] = [
+  { x: 1420, w: 42 }, { x: 2178, w: 54 }, { x: 3462, w: 56 },
+  { x: 3806, w: 80 }, { x: 3934, w: 80 },             // under the bridge
+  { x: 5132, w: 46 }, { x: 5308, w: 192 },            // the wide one is crossed on ice
+  { x: 5756, w: 52 }, { x: 6622, w: 42 },
+];
+export const pitAt = (x: number) => PITS.find((h) => x >= h.x && x < h.x + h.w);
+/** Like groundAt, but with nothing to stand on over a pit. */
+export const floorAt = (x: number) => (pitAt(x) ? Infinity : groundAt(x));
+
 export function zoneIndexAt(x: number) {
   let i = 0;
   while (i + 1 < ZONES.length && ZONES[i + 1].x <= x) i++;
@@ -68,18 +81,18 @@ export type PropKind =
 export const PROPS: [PropKind, number][] = [
   ['bush', 14], ['barrel', 172], ['bush', 240], ['lamp', 396], ['shrub', 545],
   ['bush', 578], ['bare', 748], ['fence', 790], ['lamp', 838], ['barrel', 1058], ['bush', 876],
-  ['well', 1120], ['fence', 1170], ['pine', 1212], ['lamp', 1258], ['shrub', 1424],
+  ['well', 1120], ['fence', 1170], ['pine', 1212], ['lamp', 1258], ['shrub', 1262],
   ['stallRed', 1606], ['fountain', 1690], ['lamp', 1582], ['lamp', 1756], ['barrel', 1890],
-  ['stallGreen', 1950], ['stallBlue', 2026], ['lamp', 1990], ['bigTree', 2262], ['tower', 2325], ['barrel', 2212],
+  ['stallGreen', 1950], ['stallBlue', 2026], ['lamp', 1990], ['bigTree', 2262], ['tower', 2325], ['barrel', 1644],
   ['lamp', 2492], ['stallRed', 2660], ['barrel', 2700], ['stallGreen', 2876], ['sign', 2920],
   ['pine', 2955], ['pineTall', 3000], ['bush', 3040], ['pine', 3085], ['pineTall', 3140], ['woodpile', 3190], ['pine', 3222],
-  ['pineTall', 3275], ['bare', 3330], ['pine', 3380], ['pineTall', 3440], ['snowman', 3500], ['woodpile', 3676],
-  ['pine', 3690], ['bush', 3740], ['lamp', 4076], ['pine', 4245], ['pineTall', 4300], ['bare', 4360], ['sign', 4395],
+  ['pineTall', 3275], ['bare', 3330], ['pine', 3380], ['pineTall', 3440], ['snowman', 3724], ['woodpile', 3676],
+  ['pine', 3690], ['bush', 3746], ['lamp', 4076], ['pine', 4245], ['pineTall', 4300], ['bare', 4360], ['sign', 4395],
   ['icefall', 4490], ['crystal', 4440], ['rock', 4545], ['pine', 4590], ['icefall', 4650], ['crystal', 4705],
-  ['icefall', 4830], ['rock', 4745], ['crystal', 4900], ['pine', 4950], ['icefall', 5020], ['rock', 5065], ['crystal', 5110],
-  ['pine', 5165], ['icefall', 5620], ['crystal', 5580], ['rock', 5680], ['bare', 5740], ['lamp', 5790],
+  ['icefall', 4830], ['rock', 4745], ['crystal', 4900], ['pine', 4950], ['icefall', 5020], ['rock', 5065], ['crystal', 5104],
+  ['icefall', 5620], ['crystal', 5580], ['rock', 5680], ['bare', 5716], ['lamp', 5742],
   ['lamp', 5972], ['lamp', 6152], ['lamp', 6342], ['lamp', 6540], ['shrub', 6170],
-  ['bigTree', 6690], ['snowman', 6620], ['lamp', 6590], ['lamp', 6780], ['barrel', 6860], ['fence', 6820],
+  ['bigTree', 6690], ['lamp', 6590], ['lamp', 6780], ['barrel', 6860], ['fence', 6820],
   ['lamp', 7112], ['pineTall', 7150], ['pine', 7185],
 ];
 
@@ -103,11 +116,11 @@ export const PLATFORMS: Platform[] = [
   p('plank', 1716, 80, 48), p('plank', 1990, 88, 44), p('crates', 2466, 18, 28), p('plank', 2700, 84, 46),
   // Pinewood Trail
   p('plank', 3020, 44, 52), p('plank', 3110, 72, 58), p('plank', 3205, 104, 56), p('plank', 3300, 84, 60),
-  p('plank', 3400, 60, 56), p('bridge', 3772, 32, 276), p('plank', 4270, 48, 60), p('plank', 4345, 82, 48),
+  p('plank', 3400, 60, 56), ...[0, 1, 2, 3, 4, 5].map((i) => p('bridge', 3772 + i * 46, 32, 46)), p('plank', 4270, 48, 60), p('plank', 4345, 82, 48),
   // Frozen Falls
   p('ledge', 4420, 42, 56), p('ledge', 4500, 78, 52), p('ledge', 4610, 66, 60), p('ledge', 4740, 52, 56),
   p('ledge', 4820, 88, 64), p('ledge', 4940, 64, 56), p('ledge', 5040, 40, 48),
-  p('ledge', 5230, 38, 60), p('ledge', 5320, 70, 60), p('ledge', 5420, 44, 72), p('ledge', 5590, 52, 60),
+  p('ledge', 5230, 38, 60), p('ledge', 5312, 24, 72), p('ledge', 5408, 24, 72), p('ledge', 5590, 52, 60),
   // Lantern Hill
   p('crates', 5950, 18, 28), p('crates', 6130, 18, 28), p('crates', 6318, 18, 28), p('plank', 6560, 56, 52),
   p('plank', 6744, 50, 60),

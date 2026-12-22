@@ -1,4 +1,4 @@
-import type { PropKind } from '../level.ts';
+import type { PlatformKind, PropKind } from '../level.ts';
 import { STALL_UP } from '../level.ts';
 import type { Sprite } from './buildings.ts';
 import { COOL_STONE, LEAVES, OAK, OUTLINE, SNOW, WARM_STONE, WOOD, icicles, planks, puff, snowCap, stone, type Circle } from './materials.ts';
@@ -342,9 +342,15 @@ export const PROP_ART: Record<PropKind, (seed: number) => Sprite> = {
   stallRed: () => stall(0xc7463c, 1), stallGreen: () => stall(0x3b8068, 2), stallBlue: () => stall(0x3b64a8, 3),
 };
 
-/** Platforms that are not part of another prop. The landing line is `top` pixels down the image. */
-export function platformArt(kind: 'plank' | 'ledge' | 'bridge' | 'crates', w: number, seed: number, up: number): { img: HTMLCanvasElement; ox: number; top: number } {
-  if (kind === 'crates') return { img: crates(w).toCanvas(), ox: 3, top: 5 };
+/** Platforms. All get a full outline, which marks what can be stood on. Roofs and awnings only add a lip of snow to the scenery. The landing line is `top` pixels down the image. */
+export function platformArt(kind: PlatformKind, w: number, seed: number, up: number): { img: HTMLCanvasElement; ox: number; top: number } {
+  if (kind === 'crates') { const c = crates(w); c.outline(OUTLINE); return { img: c.toCanvas(), ox: 3, top: 5 }; }
+  if (kind === 'roof' || kind === 'awning') {
+    const lip = new Surface(w + 12, 20);
+    snowCap(lip, 3, w + 9, 13, 6, seed);
+    lip.outline(OUTLINE);
+    return { img: lip.toCanvas(), ox: 6, top: 9 };
+  }
   const s = new Surface(w + 12, Math.max(52, up + 14)), top = 12, foot = top + up;
   if (kind === 'ledge') {
     // a pillar of ice, waisted in the middle
@@ -362,7 +368,7 @@ export function platformArt(kind: 'plank' | 'ledge' | 'bridge' | 'crates', w: nu
   } else {
     const deep = kind === 'bridge' ? 7 : 6;
     if (kind === 'bridge') {
-      for (let x = 20; x < w; x += 58) { s.rect(x, top + 4, 5, 34, planks(OAK, x, 3)); s.line(x + 2, top + 22, x + 16, top + 6, OAK[1], 2); s.line(x + 2, top + 22, x - 12, top + 6, OAK[1], 2); }
+      for (let x = 20; x < w; x += 58) { s.rect(x + 3, top + 4, 5, 15, planks(OAK, x, 3)); s.line(x + 5, top + 17, x + 18, top + 6, OAK[1], 2); s.line(x + 5, top + 17, x - 8, top + 6, OAK[1], 2); }
     } else for (const x of [13, w - 2]) {
       s.rect(x - 2, top + 4, 4, up - 4, planks(WOOD, x, 4));
       s.line(x, top + 16, x + (x < 20 ? 10 : -10), top + 6, OAK[1], 2);
@@ -372,6 +378,7 @@ export function platformArt(kind: 'plank' | 'ledge' | 'bridge' | 'crates', w: nu
     icicles(s, 8, w + 4, () => top + deep, 6, seed);
   }
   snowCap(s, 3, w + 9, top + 1, 5, seed);
+  s.outline(OUTLINE);
   return { img: s.toCanvas(), ox: 6, top: top - 3 };
 }
 
@@ -382,4 +389,24 @@ export function smokeDabs() {
     puff(s, [[r + 4, r + 4, r]], [0xffffff, 0xdff1fb, 0xb9dff2, 0x9dcbe8], i, 0.5, Math.round(lerp(225, 70, i / 4)));
     return s.toCanvas();
   });
+}
+
+/** A copy of a platform's picture with cracks in it. Level 1 or 2; level 2 keeps the first cracks and adds more. */
+export function crack(img: HTMLCanvasElement, level: number, seed: number) {
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d')!;
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'source-atop';
+  const dot = (x: number, y: number, col: string) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), 1, 1); };
+  for (let k = 0; k < level * 3; k++) {
+    let x = 8 + ((k * 0.37 + hash(k, 0, seed) * 0.2) % 1) * (img.width - 16);
+    const deep = 14 + hash(k, 1, seed) * (level > 1 ? 34 : 16);
+    for (let y = 5; y < deep; y++) {
+      x += Math.round((hash(k, y >> 1, seed + 2) - 0.5) * 3);
+      dot(x + 1, y, '#f1f6ff'); dot(x, y, '#2a2140');
+      if (level > 1 && k % 2 === 0) dot(x - 1, y, '#2a2140');
+    }
+  }
+  return c;
 }
