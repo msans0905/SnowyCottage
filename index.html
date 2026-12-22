@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Snowy Cottage</title>
+<meta name="claude:search" content="A pixel-art side-scrolling platformer set in a snowy cottage village. Run and jump from the village through a market, a pine forest and frozen waterfalls to a cottage on a lantern-lit hill, by day, at sunset or at night, in snow, rain or a thunderstorm. Keyboard or touch controls.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1c1636; }
+  body { display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; image-rendering: pixelated; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  nav { display: none; }
+  .touch nav { position: fixed; inset: auto 16px 20px; display: flex; gap: 12px; }
+  .choosing nav, .finale nav { display: none; }
+  nav button { flex: none; width: 64px; height: 64px; padding: 0; border: 3px solid #2a2140; border-radius: 8px; background: #f1f6ffcc; touch-action: none; }
+  nav button:active { background: #ffe08f; }
+  nav [data-key=ShiftLeft] { margin-left: auto; }
+  @media (max-width: 500px) { .touch nav { gap: 5px; inset: auto 8px 20px; } nav button { width: 44px; } }
+  #music { position: fixed; top: 10px; right: 10px; width: 40px; height: 40px; padding: 0; border: 3px solid #2a2140; border-radius: 8px; background: #f1f6ffcc; cursor: pointer; }
+  #music svg { width: 22px; fill: #2a2140; vertical-align: middle; }
+  #music[aria-pressed=true] .off { display: none; }
+  #music[aria-pressed=false] { background: #b4c8eecc; }
+  nav svg { width: 30px; fill: #2a2140; vertical-align: middle; }
+</style>
+</head>
+<body>
+<canvas id="game" role="img" aria-label="A snowy village platformer. Choose a racer, then run right to reach Mass's cottage."></canvas>
+<p id="status" role="status"></p>
+<button id="music" aria-label="Music" title="Music (M)"><svg viewBox="0 0 11 11" shape-rendering="crispEdges"><path d="M4 1h6v7H9V9H7V7h2V3H5v6H4v1H2V8h2z"/><path class="off" fill="#d0413c" d="M0 0h2v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v2H9v-1H8V9H7V8H6V7H5V6H4V5H3V4H2V3H1V2H0z"/></svg></button>
+<nav aria-label="Touch controls">
+  <button data-key="ArrowLeft" aria-label="Left"><svg viewBox="0 0 10 10"><path d="M8 0v10L1 5z"/></svg></button>
+  <button data-key="ArrowRight" aria-label="Right"><svg viewBox="0 0 10 10"><path d="M2 0v10l7-5z"/></svg></button>
+  <button data-key="ArrowDown" aria-label="Down"><svg viewBox="0 0 10 10"><path d="M0 2h10L5 9z"/></svg></button>
+  <button data-key="ShiftLeft" aria-label="Ultimate"><svg viewBox="0 0 10 10"><path d="M5 0l1.4 3.4L10 3.8 7.3 6.2 8.1 10 5 8 1.9 10l.8-3.8L0 3.8l3.6-.4z"/></svg></button>
+  <button data-key="KeyD" aria-label="Dash"><svg viewBox="0 0 10 10"><path d="M0 1l5 4-5 4zM5 1l5 4-5 4z"/></svg></button>
+  <button data-key="Space" aria-label="Punch"><svg viewBox="0 0 10 10"><path d="M1 3h1V2h2V1h2v1h2v1h1v4H8v2H3V8H2V7H1z"/></svg></button>
+  <button data-key="ArrowUp" aria-label="Jump"><svg viewBox="0 0 10 10"><path d="M0 8h10L5 1z"/></svg></button>
+</nav>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
