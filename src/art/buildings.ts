@@ -1,5 +1,6 @@
 import { buildingWidth, storey, type BuildingSpec } from '../buildings.ts';
 import { drawText } from './font.ts';
+import { paper } from './lanterns.ts';
 import { GOOD_COLOURS, goodIcon, stamp } from './goods.ts';
 import { COOL_STONE, DOORS, LEAVES, OAK, OUTLINE, SNOW, WARM_STONE, WOOD, icicles, logs, planks, plaster, puff, snowCap, stone, type Circle } from './materials.ts';
 import { Surface, clamp, fbm, hash, lerp, mix, noise, pick, type Shade } from './surface.ts';
@@ -163,25 +164,26 @@ function shopFront(p: Paint, b: BuildingSpec, apex: number, eave: number, ledge:
 }
 
 const SKULL = ['..#######..', '.#########.', '.#########.', '.#..###..#.', '.#..###..#.', '.####.####.', '..#######..', '...#.#.#...', '...#.#.#...'];
-const RED = [0xea6350, 0xd0413c, 0x96283a], PITCH = [0x4a4468, 0x34304e, 0x221e38];
+const RED = [0xea6350, 0xd0413c, 0x96283a], PLUM = [0x8a7ac8, 0x5a4a98, 0x3a2c6c], PITCH = [0x4a4468, 0x34304e, 0x221e38];
 
 /** The big name board across the front of a restaurant, lit after dark. */
 const BOARD = { w: 58, h: 13, y: -7 };
 
-/** Everything that turns a house into Pirates or Crusties. The name is written on afterwards. */
-function eateryFront(p: Paint, b: BuildingSpec, apex: number, eave: number, ridgeY: number, base: number, x0: number, x1: number) {
-  const { s, glow } = p, pirates = b.eatery === 'Pirates', { seed } = b, sx = apex, sy = Math.round(eave - b.roof * 0.4), [lit, mid, deep] = pirates ? PITCH : RED;
+/** Everything that turns a house into Pirates, Crusties or the lantern maker's. The name is written on afterwards. */
+function namedFront(p: Paint, b: BuildingSpec, apex: number, eave: number, ridgeY: number, base: number, x0: number, x1: number) {
+  const { s, glow } = p, pirates = b.named === 'Pirates', maker = b.named === 'Lanterns', { seed } = b, sx = apex, sy = Math.round(eave - b.roof * 0.4), [lit, mid, deep] = pirates ? PITCH : maker ? PLUM : RED;
   const both = (x: number, y: number, c: number) => { s.set(x, y, c); glow.set(x, y, c); };
   // a round sign in the gable
   for (let y = -13; y <= 13; y++) for (let x = -13; x <= 13; x++) {
     const d = Math.hypot(x, y);
-    if (d < 13.3) s.set(sx + x, sy + y, d > 11.4 ? OAK[x + y < 0 ? 4 : 1] : pirates ? mix(mid, deep, clamp((x + y + 12) / 24)) : mix(0xf6ead0, 0xd8b888, clamp((x + y + 12) / 26)));
-    if (d < 11.4) glow.set(sx + x, sy + y, pirates ? 0x3c2c50 : 0xffe9b0);
+    if (d < 13.3) s.set(sx + x, sy + y, d > 11.4 ? OAK[x + y < 0 ? 4 : 1] : pirates || maker ? mix(mid, deep, clamp((x + y + 12) / 24)) : mix(0xf6ead0, 0xd8b888, clamp((x + y + 12) / 26)));
+    if (d < 11.4) glow.set(sx + x, sy + y, pirates || maker ? 0x3c2c50 : 0xffe9b0);
   }
   if (pirates) {
     for (const [a, c] of [[-1, 1], [1, 1]]) for (let i = -8; i <= 8; i++) { both(sx + i, sy + 3 + Math.round(a * c * i * 0.5), SNOW[1]); both(sx + i, sy + 4 + Math.round(a * c * i * 0.5), SNOW[3]); }
     SKULL.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '#') both(sx - 5 + i, sy - 7 + j, i > 7 ? SNOW[3] : SNOW[0]); else if (j > 1 && j < 9 && i > 1 && i < 9) both(sx - 5 + i, sy - 7 + j, 0x221e38); }));
-  } else {
+  } else if (maker) paper(s, glow, sx, sy - 8, 15, 15, 1);
+  else {
     // a slice of pizza
     for (let y = -8; y <= 9; y++) { const n = Math.round((9 - y) * 0.5); for (let x = -n; x <= n; x++) both(sx + x, sy + y, y < -5 ? (y < -7 ? 0xe0a45c : 0xb97434) : x === n ? 0xe0a13a : 0xffd257); }
     for (const [x, y] of [[-4, -3], [2, -4], [-1, 1], [2, 0]]) for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1], [1, 2], [2, 0], [0, 2]]) if (sx + x + i <= sx + (9 - y - j) * 0.5) both(sx + x + i, sy + y + j, i + j > 2 ? RED[2] : RED[1]);
@@ -191,7 +193,7 @@ function eateryFront(p: Paint, b: BuildingSpec, apex: number, eave: number, ridg
   // the board
   const l = apex - (BOARD.w >> 1), top = eave + BOARD.y;
   s.rect(l - 2, top - 2, BOARD.w + 4, BOARD.h + 4, planks(OAK, seed, 4, false)); s.rect(l, top, BOARD.w, BOARD.h, (x, y) => mix(mid, deep, clamp((y - top) / BOARD.h) * 0.8 + (hash(x >> 3, y, seed) - 0.5) * 0.15)); s.rect(l, top, BOARD.w, 1, lit);
-  glow.rect(l, top, BOARD.w, BOARD.h, pirates ? 0x4a3058 : 0xb83a3c);
+  glow.rect(l, top, BOARD.w, BOARD.h, pirates ? 0x4a3058 : maker ? 0x5a4a98 : 0xb83a3c);
   snowCap(s, l - 4, l + BOARD.w + 4, top - 2, 4, seed + 42);
   if (pirates) {
     // a porthole where a window would be
@@ -209,6 +211,10 @@ function eateryFront(p: Paint, b: BuildingSpec, apex: number, eave: number, ridg
     for (const [x, y, w] of [[10, 4, 5], [9, 5, 7], [9, 6, 1], [12, 6, 1], [15, 6, 1], [9, 7, 7], [10, 8, 5], [11, 9, 1], [13, 9, 1]]) s.rect(fx + x, fy + y, w, 1, SNOW[0]);
     s.line(fx + 7, fy + 10, fx + 17, fy + 13, SNOW[1]); s.line(fx + 17, fy + 10, fx + 7, fy + 13, SNOW[1]);
     p.lights.push({ x: px, y: py, r: 32 });
+  } else if (maker) {
+    // his work, hung all along the eaves
+    [x0 + 9, x0 + 21, x1 - 8, x1 + 7, x1 + 19, x1 + 31, x1 + 43].forEach((x, i) => { const y = eave + 10 + (i > 2 ? 4 : 0), cord = 2 + (i * 5) % 4; s.rect(x, y - 3, 1, cord + 3, 0x33304a); paper(s, glow, x, y + cord, i % 2 ? 7 : 9, i % 2 ? 7 : 9, i + 2); });
+    p.lights.push({ x: x1 + 24, y: eave + 20, r: 40 });
   } else {
     // a striped awning over the door and window, and a menu outside
     const from = x0 + 7, to = x1 - 6, y0 = eave + 9;
@@ -281,12 +287,12 @@ export function paintBuilding(b: BuildingSpec): Sprite & { width: number } {
   const doorW = b.half > 50 ? 22 : 17, doorH = b.half > 50 ? 38 : 31;
   const doorX = b.half > 50 ? Math.round(apex - doorW / 2) : Math.round(apex + 5);
   const gw = b.half > 50 ? 17 : 13;
-  if (!b.sells && !b.eatery) windowAt(p, Math.round(apex - gw / 2), Math.round(eave - b.roof * 0.47), gw, b.half > 50 ? 27 : 20, seed + 3, { arch: true });
+  if (!b.sells && !b.named) windowAt(p, Math.round(apex - gw / 2), Math.round(eave - b.roof * 0.47), gw, b.half > 50 ? 27 : 20, seed + 3, { arch: true });
   if (b.half > 50) {
     windowAt(p, x0 + 15, base - 35, 12, 15, seed + 4, { box: true });
     windowAt(p, x1 - 24, base - 35, 12, 15, seed + 5, { box: true });
-  } else if (b.eatery === 'Crusties') windowAt(p, x0 + 13, base - 33, 13, 15, seed + 4, {});
-  else if (!b.sells && !b.eatery) windowAt(p, x0 + 14, base - 37, 12, 15, seed + 4, { box: true });
+  } else if (b.named && b.named !== 'Pirates') windowAt(p, x0 + 13, base - 33, 13, 15, seed + 4, {});
+  else if (!b.sells && !b.named) windowAt(p, x0 + 14, base - 37, 12, 15, seed + 4, { box: true });
   if (b.wall > 70 && b.half <= 50 && !b.sells) for (const wx of [x0 + 15, x1 - 27]) windowAt(p, wx, eave + 13, 11, 14, seed + wx, {});
   const street = b.counter === 0;   // the counter is where the door would be
   if (!street) doorAt(p, doorX, base - 3, doorW, doorH, DOORS[b.door], seed + 6);
@@ -295,7 +301,7 @@ export function paintBuilding(b: BuildingSpec): Sprite & { width: number } {
     if (b.wall > 78) windowAt(p, wx, eave + 15, 11, 13, seed + wx + 1, {});
   }
 
-  if (b.eatery) eateryFront(p, b, apex, eave, ridgeY, base, x0, x1);
+  if (b.named) namedFront(p, b, apex, eave, ridgeY, base, x0, x1);
   if (b.sells) shopFront(p, b, apex, eave, floor2, base, x1);
 
   // Ivy climbing the corner
@@ -347,7 +353,7 @@ export function paintBuilding(b: BuildingSpec): Sprite & { width: number } {
 
   for (const l of p.lights) { l.x -= PAD; l.y -= base; }
   const img = s.toCanvas(), shine = glow.toCanvas();
-  if (b.eatery) for (const c of [img, shine]) drawText(c.getContext('2d')!, b.eatery, apex + 0.5, eave + BOARD.y + 3, 1, b.eatery === 'Pirates' ? '#ffe08f' : '#fff3c4');
+  if (b.named) for (const c of [img, shine]) drawText(c.getContext('2d')!, b.named, apex + 0.5, eave + BOARD.y + 3, 1, b.named === 'Pirates' ? '#ffe08f' : '#fff3c4');
   return { img, glow: shine, ox: PAD, oy: base, lights: p.lights, smoke: { x: chX + 9 - PAD, y: chTop - 5 - base }, width: w };
 }
 

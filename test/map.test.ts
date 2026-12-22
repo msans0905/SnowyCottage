@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BUILDINGS, SHOP_LOOKS, buildingWidth } from '../src/buildings.ts';
-import { GOAL_X, HOUSES, LEVEL_WIDTH, PITS, PLATFORMS, PROPS, floorAt, groundAt, pitAt, zoneIndexAt, ZONES } from '../src/level.ts';
+import { GOAL_X, HOUSES, LEVEL_WIDTH, PITS, PLATFORMS, PROPS, floorAt, groundAt, pitAt, ropeAt, zoneIndexAt, ZONES } from '../src/level.ts';
 import { BODY, NO_INPUT, createPlayer, step, type Input, type Player } from '../src/physics.ts';
 
 const idle: Input = NO_INPUT;
@@ -122,4 +122,11 @@ test('Pirates and Crusties are neighbours in Beaverton, with room between them',
 
 test('there is one M&M statue, towards the end but well before the finish, in every race', () => {
   const all = PROPS.filter(([k]) => k === 'statue'); assert.equal(all.length, 1); assert.ok(all[0][1] > GOAL_X * 0.75 && all[0][1] < GOAL_X - 1000);
+});
+
+test('every level of Lantern Hill has its own landmark, and every big lantern hangs from a rope', () => {
+  const hill = PROPS.filter(([, x]) => ZONES[zoneIndexAt(x)].id === 'hill'), steps = new Set(['lanternGate', 'lanternTree', 'beacon', 'bigTree'].map((k) => { const all = hill.filter(([o]) => o === k); assert.equal(all.length, 1, k); return groundAt(all[0][1]); }));
+  steps.add(groundAt(HOUSES.find((h) => h.kind === 'lanternMaker')!.x)); assert.equal(steps.size, 5);
+  const big = PLATFORMS.filter((f) => f.kind === 'lantern'); assert.ok(big.length >= 7);
+  for (const f of big) { const rope = ropeAt(f.x + f.w / 2); assert.ok(rope !== undefined && f.y - rope > 14 && f.y - rope < 90, `${f.x}: ${f.y} under ${rope}`); }
 });

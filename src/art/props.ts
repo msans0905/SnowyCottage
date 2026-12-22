@@ -3,6 +3,7 @@ import { STALL_UP } from '../level.ts';
 import type { Sprite } from './buildings.ts';
 import { finishArch, massCottage } from './cottage.ts';
 import { drawText } from './font.ts';
+import { beacon, lanternDeck, lanternGate, lanternTree, rack, snowLight } from './lanterns.ts';
 import { COOL_STONE, LEAVES, OAK, OUTLINE, SNOW, WARM_STONE, WOOD, icicles, planks, puff, snowCap, stone, type Circle } from './materials.ts';
 import { Surface, clamp, fbm, hash, lerp, mix, noise, pick } from './surface.ts';
 
@@ -427,12 +428,13 @@ export const PROP_ART: Record<PropKind, (seed: number) => Sprite> = {
   pine: (n) => pine(78 + Math.round(hash(n, 7) * 22), n),
   pineTall: (n) => pine(118 + Math.round(hash(n, 7) * 34), n),
   squatRed: () => squatter([0xd8604c, 0xc7463c, 0x8f2d35], 0x33725f, true, false), squatBlue: () => squatter([0x4674b8, 0x315899, 0x26427a], 0xdb8a33, false, true),
-  massCottage, finish: finishArch, statue,
+  massCottage, finish: finishArch, statue, lanternGate, lanternTree, beacon, snowLight, rack,
   stallRed: () => stall(0xc7463c, 1), stallGreen: () => stall(0x3b8068, 2), stallBlue: () => stall(0x3b64a8, 3),
 };
 
 /** Platforms. All get a full outline, which marks what can be stood on. Roofs and awnings only add a lip of snow to the scenery. The landing line is `top` pixels down the image. */
-export function platformArt(kind: PlatformKind, w: number, seed: number, up: number): { img: HTMLCanvasElement; ox: number; top: number } {
+export function platformArt(kind: PlatformKind, w: number, seed: number, up: number): { img: HTMLCanvasElement; glow?: HTMLCanvasElement; ox: number; top: number } {
+  if (kind === 'lantern') return lanternDeck(w, seed);
   if (kind === 'crates') { const c = crates(w); c.outline(OUTLINE); return { img: c.toCanvas(), ox: 3, top: 5 }; }
   if (kind === 'roof' || kind === 'awning') {
     const lip = new Surface(w + 12, 20);

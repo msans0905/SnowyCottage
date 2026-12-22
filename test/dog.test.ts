@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APART, COTTAGE_DOG, DOG_SPOTS, dogWeather, dogsOf } from '../src/dog.ts';
+import { APART, COTTAGE_DOG, DOG_SPOTS, dogWeather, dogsNow, dogsOf } from '../src/dog.ts';
 import { COTTAGE, GOAL_X, PITS, SHOPS, START, floorAt, groundAt } from '../src/level.ts';
-import { TIMES, WEATHERS } from '../src/weather.ts';
+import { LIGHTNING, TIMES, WEATHERS, newStorm, stepWeather, type Storm } from '../src/weather.ts';
+import { createWorld, stepWorld } from '../src/world.ts';
 
 test('Muttley is only on the road when rain is falling', () => {
   assert.deepEqual(WEATHERS.filter((weather) => dogWeather({ time: 'day', weather })), ['rain', 'storm']);   // the cottage goes by this too
@@ -27,4 +28,36 @@ test('he is always on level road, clear of pits, counters, the start and the fin
     for (const s of SHOPS) for (const o of s.spots) assert.ok(x < o.x - 40 || x > o.x + o.w + 40);
   }
   assert.ok(COTTAGE_DOG > GOAL_X && COTTAGE_DOG < COTTAGE.x);
+});
+
+const STORM = { time: 'day', weather: 'storm' } as const;
+/** The storm just after its nth strike, at the moment Muttley may be struck. */
+const moment = (seed: number, strikes: number, singed: number[] = []): Storm => { const s = { ...newStorm(), strikes, singed, wait: LIGHTNING.dog.after + 1 }; stepWeather(STORM, s, [], seed); return s; };
+
+test('after each strike there is a separate 1 in 10 chance of a bolt for Muttley, and any of him may get it', () => {
+  let n = 0; const all = 8000, which = [0, 0, 0];
+  for (let i = 1; i <= all; i++) { const seed = Math.imul(i, 69621), { bolts } = moment(seed, 1 + (i % 9)); if (!bolts.length) continue; n++; assert.equal(bolts[0].kind, 'dog'); assert.equal(bolts[0].x, dogsOf(STORM, seed)[bolts[0].at].x); which[bolts[0].at]++; }
+  assert.ok(Math.abs(n / all - 0.1) < 0.012, `${n}`); assert.ok(which.every((k) => k > n / 20), `${which}`);
+});
+
+test('it takes nothing from the other strikes, and only comes in a storm', () => {
+  let dogs = 0;
+  for (let seed = 1; seed < 40; seed++) {
+    // the same race again, with every dog already struck
+    const a = createWorld(['Kai', 'Mass'], false, seed, {}, STORM), b = createWorld(['Kai', 'Mass'], false, seed, {}, STORM), wet = createWorld(['Kai', 'Mass'], false, seed, {}, { time: 'day', weather: 'rain' });
+    b.storm.singed = dogsOf(STORM, seed).map((d) => d.x);
+    for (let i = 0; i < 1500; i++) { stepWorld(a, []); stepWorld(b, []); stepWorld(wet, []); assert.deepEqual(a.storm.bolts.filter((o) => o.kind !== 'dog'), b.storm.bolts); assert.ok(!wet.storm.bolts.length); }
+    assert.deepEqual(a.fighters, b.fighters); assert.equal(new Set(a.storm.singed).size, a.storm.singed.length); dogs += a.storm.singed.length;
+  }
+  assert.ok(dogs > 3, `${dogs}`);
+});
+
+test('struck, he is awake and sad for the rest of the race, is never struck again, and nobody beside him is hurt', () => {
+  let seed = 1; while (dogsOf(STORM, seed).length !== 1 || dogsOf(STORM, seed)[0].pose !== 'sleep') seed++;
+  const [{ x }] = dogsOf(STORM, seed), w = createWorld(['Kai', 'Mass'], false, seed, {}, STORM);
+  Object.assign(w.fighters[0], { x, y: groundAt(x), grounded: true }); w.storm.wait = 9999; w.storm.bolts = [{ id: -1, kind: 'dog', at: 0, x, y: groundAt(x), age: LIGHTNING.warn - 2 }];
+  stepWorld(w, []); assert.ok(!dogsNow(w)[0].sad); stepWorld(w, []); assert.deepEqual(dogsNow(w), [{ x, pose: 'lie', sad: true }]); assert.equal(w.fighters[0].stun, 0);
+  for (let i = 0; i < 600; i++) stepWorld(w, []);
+  assert.deepEqual(JSON.parse(JSON.stringify(w.storm)), w.storm); assert.ok(dogsNow(w)[0].sad);
+  for (let n = 1; n < 400; n++) assert.equal(moment(seed, n, [x]).bolts.length, 0);
 });

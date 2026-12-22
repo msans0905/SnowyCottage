@@ -89,7 +89,7 @@ export const PEN = { time: 360, pace: 1.35, reach: 6, puff: 180, slow: 300, shar
  * Kai watching his phone, for time. Anyone within reach to either side and tall above or below cannot look away, and drifts
  * towards him at pull pixels a second on top of their own running, which is 138. They stop gap away from him.
  */
-export const PHONE = { time: 360, reach: 80, tall: 60, pull: 50, gap: 13 };
+export const PHONE = { time: 360, reach: 115, tall: 60, pull: 60, gap: 13 };
 
 /**
  * JP's slingshot. He grabs the nearest two ahead within reach, about as far as his screen shows, and no more than tall above or below.
@@ -105,7 +105,7 @@ export const SLING = { reach: 240, tall: 140, back: 90, share: 0.6, stretch: 60,
  * back to him from leash away, which is about the edge of his screen. back is how long she takes to return from anything, guard how long she is safe then.
  * close is where she stops walking up to them, fist where she swings, rest the wait between punches.
  */
-export const BUDDY = { time: 720, pace: 1.15, catchUp: 1.4, behind: 26, reach: 110, tall: 70, leash: 200, back: 18, guard: 20, close: 12, fist: 24, rest: 55 };
+export const BUDDY = { time: 720, pace: 1.15, catchUp: 1.4, behind: 26, reach: 140, tall: 70, leash: 200, back: 18, guard: 20, close: 12, fist: 24, rest: 55 };
 
 /**
  * Plax on skates, for time. pace is speed compared with running. grip is like ICE in physics.ts: he slides on after letting go, further than

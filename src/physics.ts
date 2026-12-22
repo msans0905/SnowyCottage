@@ -84,7 +84,7 @@ export interface Player {
   owed: number;                   // the symbol it lands on
   debt: number;                   // left slowed by it
   rush: number;                   // forward speed they had as their latest dash began
-  boost: number;                  // left of a jump boost from a shop
+  boost: number;                  // left of a Movement Boost from a shop
   ghost: number;                  // left of a ghost dash from a shop
   snow: boolean;                  // has snowballs from a shop, for the rest of the race
   snowWait: number;               // left until the next one is ready

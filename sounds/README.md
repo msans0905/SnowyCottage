@@ -160,7 +160,7 @@
 | --- | --- |
 | `browse` | Your own racer stops on a shop's balcony |
 | `pew` | A shopkeeper, or the police, cannot stand the smell |
-| `jump-boost`, `ghost-dash` | Someone buys it |
+| `movement-boost`, `ghost-dash` | Someone buys it |
 | `ghosting` | Each dash with a ghost dash |
 | `worn-off` | Your own runs out |
 | `snowballs` | Someone buys the snowballs |
@@ -209,6 +209,7 @@
 | `burnt` | A racer runs into a fire |
 | `rolling-1`, `rolling-2`, `rolling-3` | In the background all through a thunderstorm, one at random every 5 to 10 seconds |
 | `keeper-gone` | It hits a shopkeeper |
+| `whimper` | It hits Muttley, or you pass him after it has |
 
 ## menu
 
