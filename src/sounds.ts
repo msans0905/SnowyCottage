@@ -1,3 +1,5 @@
+import { AWAY } from './buddy.ts';
+import { HELLO, dogsOf } from './dog.ts';
 import { LIGHTNING } from './weather.ts';
 import { BANDITS } from './goods.ts';
 import { SHOPS } from './level.ts';
@@ -25,11 +27,16 @@ export const SOUNDS = [
   'ultimates/seb-hoops/transform', 'ultimates/seb-hoops/dribble', 'ultimates/seb-hoops/grunt-jump', 'ultimates/seb-hoops/grunt-punch', 'ultimates/seb-hoops/grunt-dunk',
   'ultimates/seb-hoops/grunt-charge', 'ultimates/seb-hoops/grunt-dash', 'ultimates/seb-hoops/grunt-run', 'ultimates/seb-hoops/grunt-hurt',
   'ultimates/seb-hoops/slam', 'ultimates/seb-hoops/dunked-on', 'ultimates/seb-hoops/change-back',
+  'ultimates/jp-slingshot/stretch', 'ultimates/jp-slingshot/grab', 'ultimates/jp-slingshot/snap', 'ultimates/jp-slingshot/miss',
+  'ultimates/jonathan-sienna/call', 'ultimates/jonathan-sienna/arrive', 'ultimates/jonathan-sienna/leave',
+  'ultimates/plax-skates/lace-up', 'ultimates/plax-skates/glide', 'ultimates/plax-skates/scrape', 'ultimates/plax-skates/take-off',
+  'ultimates/kai-phone/open', 'ultimates/kai-phone/swipe', 'ultimates/kai-phone/caught', 'ultimates/kai-phone/close',
   'ultimates/gio-pen/inhale', 'ultimates/gio-pen/boost', 'ultimates/gio-pen/passed', 'ultimates/gio-pen/puff', 'ultimates/gio-pen/cough', 'ultimates/gio-pen/haze', 'ultimates/gio-pen/clear',
   'shops/browse', 'shops/pew', 'shops/jump-boost', 'shops/ghost-dash', 'shops/ghosting', 'shops/worn-off', 'shops/snowballs', 'shops/throw', 'shops/splat', 'shops/frozen', 'shops/thaw', 'shops/busted', 'shops/whistle', 'shops/pat', 'shops/move-along', 'shops/shut', 'shops/open',
   'platforms/crack', 'platforms/break', 'platforms/grow-back',
-  'weather/rain', 'weather/wind', 'weather/crackle', 'weather/thunder', 'weather/far-thunder', 'weather/struck', 'weather/ignite', 'weather/alight', 'weather/burned', 'weather/keeper-gone',
-  'race/countdown', 'race/go', 'race/win', 'race/finish', 'race/tally', 'race/streak', 'race/plop', 'race/door',
+  'weather/rain', 'weather/wind', 'weather/crackle', 'weather/thunder', 'weather/far-thunder', 'weather/struck', 'weather/ignite', 'weather/burnt', 'weather/rolling-1', 'weather/rolling-2', 'weather/rolling-3', 'weather/keeper-gone',
+  'race/woof',
+  'race/countdown', 'race/go', 'race/over', 'race/win', 'race/finish', 'race/tally', 'race/streak', 'race/plop', 'race/door',
   'menu/move', 'menu/ready', 'menu/start',
 ] as const;
 export type SoundName = (typeof SOUNDS)[number];
@@ -37,10 +44,10 @@ export interface Heard { name: SoundName; x: number }
 
 const PUNCHES = ['attacks/punch', 'attacks/punch-red', 'attacks/punch-purple'] as const;
 const HITS = ['attacks/hit', 'attacks/hit-red', 'attacks/hit-purple'] as const;
-const ULT_SOUNDS = { scissors: 'ultimates/aidan-scissors/snip', huh: 'ultimates/brad-huh/huh', hat: 'ultimates/dan-hatarang/throw', rhino: 'ultimates/deez-rhino/transform', falcons: 'ultimates/mass-falcons/whistle', slots: 'ultimates/jewca-group-buy/lever', hoops: 'ultimates/seb-hoops/transform', pen: 'ultimates/gio-pen/inhale' } as const;
+const ULT_SOUNDS = { scissors: 'ultimates/aidan-scissors/snip', huh: 'ultimates/brad-huh/huh', hat: 'ultimates/dan-hatarang/throw', rhino: 'ultimates/deez-rhino/transform', falcons: 'ultimates/mass-falcons/whistle', slots: 'ultimates/jewca-group-buy/lever', hoops: 'ultimates/seb-hoops/transform', pen: 'ultimates/gio-pen/inhale', phone: 'ultimates/kai-phone/open', skates: 'ultimates/plax-skates/lace-up', sling: 'ultimates/jp-slingshot/stretch', buddy: 'ultimates/jonathan-sienna/call' } as const;
 const hitSound = (h: Hit): SoundName => ({
   punch: HITS[h.power], smash: 'attacks/smash-hit', scissors: 'ultimates/aidan-scissors/cut', huh: 'ultimates/brad-huh/confused', hat: 'ultimates/dan-hatarang/stun',
-  rhino: 'ultimates/deez-rhino/trample', falcon: 'ultimates/mass-falcons/strike', group: 'ultimates/jewca-group-buy/joined', dunk: 'ultimates/seb-hoops/dunked-on', pen: 'ultimates/gio-pen/passed', snow: 'shops/frozen', bolt: 'weather/struck',
+  rhino: 'ultimates/deez-rhino/trample', falcon: 'ultimates/mass-falcons/strike', group: 'ultimates/jewca-group-buy/joined', dunk: 'ultimates/seb-hoops/dunked-on', pen: 'ultimates/gio-pen/passed', snow: 'shops/frozen', bolt: 'weather/struck', fire: 'weather/burnt',
 } as const)[h.kind];
 
 /** Frames before the same fighter can repeat a sound, so a correction from the host is not heard twice. */
@@ -55,14 +62,16 @@ export class Listener {
   private shut: number[] = [];
   private last = new Map<string, number>();
   private count = 0;
+  private end = 0;
   private birds = new Map<number, number>();
   private bolts = new Map<number, number>();
+  private met = new Set<number>();
 
   /** Forget everything, for a new race or screen. */
-  reset() { this.were = []; this.flying.clear(); this.damage = []; this.broken = []; this.shut = []; this.last.clear(); this.birds.clear(); this.bolts.clear(); this.count = 0; }
+  reset() { this.were = []; this.flying.clear(); this.damage = []; this.broken = []; this.shut = []; this.last.clear(); this.birds.clear(); this.bolts.clear(); this.met.clear(); this.end = 0; this.count = 0; }
 
   /** Call once per step. me is the racer this screen follows. */
-  hear(world: World, me: number, platformX: (i: number) => number, count = 0): Heard[] {
+  hear(world: World, me: number, platformX: (i: number) => number, count = 0, end = 0): Heard[] {
     const { fighters, hits, breaks, projectiles, platforms } = world, heard: Heard[] = [];
     this.tick++;
     const say = (name: SoundName, x: number, who: number | string = '') => {
@@ -83,6 +92,8 @@ export class Listener {
       this.birds.set(f.id, f.age);
     }
     for (const id of this.birds.keys()) if (!world.falcons.some((f) => f.id === id)) this.birds.delete(id);
+    // Muttley says hello once, to whoever this device follows
+    for (const d of dogsOf(world.sky, world.seed)) if (d.pose !== 'sleep' && !this.met.has(d.x) && Math.abs(mine - d.x) < HELLO && !world.fighters[me].gone) { this.met.add(d.x); say('race/woof', d.x); }
     // Thunder carries, so everyone hears it, softer for a strike far off
     for (const b of world.storm.bolts) {
       const age = this.bolts.get(b.id) ?? 0, lands = age < LIGHTNING.warn && b.age >= LIGHTNING.warn;
@@ -113,6 +124,8 @@ export class Listener {
     if (!count && this.count) say('race/go', mine);
 
     this.count = count;
+    if (!end && this.end) say('race/over', mine);
+    this.end = end;
     this.were = fighters.map((p) => ({ ...p }));
     this.damage = [...platforms.damage]; this.broken = [...platforms.broken]; this.shut = [...world.shut];
     for (const o of projectiles) this.flying.set(o.id, { kind: o.kind, by: o.by, x: o.x });
@@ -122,13 +135,12 @@ export class Listener {
   private fighter(p: Player, v: Player, own: boolean, caught: boolean, mine: number, say: (name: SoundName, x?: number) => void) {
     // Jewca's reel is on every screen
     if (p.reel && v.reel) this.reel(REEL.time - v.reel, REEL.time - p.reel, REEL.stop, p.rolled, 'max-win', (n) => say(n, mine));
+    if (p.follows >= 0 && !p.gone !== !v.gone) { say(p.gone === AWAY ? 'ultimates/jonathan-sienna/leave' : p.gone ? 'movement/fall-in-pit' : 'ultimates/jonathan-sienna/arrive', p.gone ? v.x : p.x); return; }
     if (p.gone) {
       const minWin = v.owed === SYMBOLS && v.debt > 0 && v.debt <= REPEAT;
-      if (!v.gone && v.burning) say('weather/burned', v.x);
-      else if (!v.gone && !caught) say(minWin ? 'ultimates/jewca-group-buy/min-win-out' : v.bleed && !p.bleed ? 'ultimates/aidan-scissors/bled-out' : 'movement/fall-in-pit', v.x);
+      if (!v.gone && !caught) say(minWin ? 'ultimates/jewca-group-buy/min-win-out' : v.bleed && !p.bleed ? 'ultimates/aidan-scissors/bled-out' : 'movement/fall-in-pit', v.x);
       return;
     }
-    if (p.burning && !v.burning) say('weather/alight');
     // Moving
     if (p.airJumps < v.airJumps) say('movement/double-jump');
     else if (!p.stun && v.vy >= 0 && p.vy < -90 && p.action !== 'dunk') say('movement/jump');
@@ -137,7 +149,7 @@ export class Listener {
       if (v.dropping) say('movement/drop-from-sky');
       else if (p.action === 'land') say('attacks/smash-land');
       else if (v.vy > 150 && p.action !== 'slam') say('movement/land');
-    } else if (own && p.grounded && Math.abs(p.vx) > 60 && this.tick % 15 === 0) say('movement/step');
+    } else if (own && !p.skates && p.grounded && Math.abs(p.vx) > 60 && this.tick % 15 === 0) say('movement/step');
 
     if (p.hoops) {
       if (p.airJumps < v.airJumps || (!p.stun && v.vy >= 0 && p.vy < -90 && p.action !== 'dunk')) say('ultimates/seb-hoops/grunt-jump');
@@ -153,6 +165,16 @@ export class Listener {
     }
     if (v.hoops && !p.hoops && !p.finished) say('ultimates/seb-hoops/change-back');
 
+    const special = ULTS[p.character];
+    if (p.haul && !v.haul && p.grab.length) say('ultimates/jp-slingshot/grab');
+    if (v.haul && !p.haul && v.grab.length && !p.gone) say('ultimates/jp-slingshot/snap');
+    if (special?.kind === 'sling' && p.action === 'ult' && !p.grab.length && p.actionFrame >= ULT_FRAMES.sling.hit && (v.action !== 'ult' || v.actionFrame < ULT_FRAMES.sling.hit)) say('ultimates/jp-slingshot/miss');
+    if (p.phone && v.phone && Math.floor(p.phone / 60) !== Math.floor(v.phone / 60)) say('ultimates/kai-phone/swipe');
+    if (v.phone && !p.phone && !p.finished && !p.gone) say('ultimates/kai-phone/close');
+    if (p.stare && !v.stare) say('ultimates/kai-phone/caught');
+    if (p.skates && p.grounded && Math.abs(p.vx) > 60 && !p.stun && this.tick % 20 === 0) say('ultimates/plax-skates/glide');
+    if (p.skates && p.grounded && p.facing * p.vx < -80 && v.facing * v.vx > 0) say('ultimates/plax-skates/scrape');
+    if (v.skates && !p.skates && !p.finished && !p.gone) say('ultimates/plax-skates/take-off');
     if (p.pen && !v.pen) say('ultimates/gio-pen/boost');
     if (p.puff && v.puff && Math.floor((p.puff - 30) / 60) !== Math.floor((v.puff - 30) / 60)) say('ultimates/gio-pen/puff');
     if (v.puff && !p.puff && !p.finished) say('ultimates/gio-pen/cough');
@@ -178,9 +200,8 @@ export class Listener {
     if (p.action === 'punch' && fresh) say(PUNCHES[p.power]);
     if (p.action === 'smash' && fresh) say('attacks/smash-dive');
     if (p.action === 'charge' && v.action === 'charge' && powerAt(p.actionFrame) > powerAt(v.actionFrame)) say(powerAt(p.actionFrame) === 2 ? 'attacks/charge-purple' : 'attacks/charge-red');
-    const special = ULTS[p.character];
     if (special && p.action === 'ult') {
-      const at = special.kind === 'scissors' || special.kind === 'rhino' || special.kind === 'hoops' || special.kind === 'pen' ? 2 : special.kind === 'slots' ? 1 : ULT_FRAMES[special.kind].hit;
+      const at = special.kind === 'scissors' || special.kind === 'rhino' || special.kind === 'hoops' || special.kind === 'pen' || special.kind === 'phone' || special.kind === 'buddy' || special.kind === 'skates' ? 2 : special.kind === 'slots' ? 1 : ULT_FRAMES[special.kind].hit;
       if (p.actionFrame >= at && (v.action !== 'ult' || v.actionFrame < at)) say(ULT_SOUNDS[special.kind], special.kind === 'slots' ? mine : p.x);
     }
     if (own && special && v.ultWait && !p.ultWait) say('ultimates/ready');
@@ -193,7 +214,7 @@ export class Listener {
     if (p.bleed && this.tick % (15 + Math.round((p.bleed / BLEED.time) * 3) * 15) === 0) say('ultimates/aidan-scissors/bleeding');
     if (v.bleed && !p.bleed && !p.finished) say('ultimates/aidan-scissors/healed');
     // The place is set in the same step as the finish
-    if (p.finished && !v.finished) say(p.place === 1 ? 'race/win' : 'race/finish');
+    if (p.finished && !v.finished && p.follows < 0) say(p.place === 1 ? 'race/win' : 'race/finish');
   }
 
   /** A tick for each symbol that goes by, then the one it stops on. */

@@ -15,7 +15,7 @@ export const newPlatforms = (seed: number): PlatformState => ({ broken: PLATFORM
 
 /** Three punches of any power, or one down smash. */
 export const TOUGHNESS = 3;
-const DAMAGE = { punch: 1, smash: TOUGHNESS, scissors: 0, huh: 0, hat: 0, rhino: 0, falcon: 0, group: 0, dunk: 1, pen: 0, snow: 0, bolt: 0 };
+const DAMAGE = { punch: 1, smash: TOUGHNESS, scissors: 0, huh: 0, hat: 0, rhino: 0, falcon: 0, group: 0, dunk: 1, pen: 0, snow: 0, bolt: 0, fire: 0 };
 /** Broken pieces return, so the road is never cut for good. */
 export const REGROW = 360;
 

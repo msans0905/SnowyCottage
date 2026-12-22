@@ -1,3 +1,4 @@
+import { together } from './buddy.ts';
 import { SNOWBALL } from './goods.ts';
 import { BODY, PUNCH, SMASH, fallOut, type Player, type Power } from './physics.ts';
 
@@ -6,7 +7,7 @@ import { BLEED, CONFUSED, DUNK, HAT, HOOPS, SCISSORS, ULTS, ULT_FRAMES } from '.
 // Hitboxes and what a hit does. Pure, like physics.ts.
 
 export interface Box { x: number; y: number; w: number; h: number }
-export type AttackKind = 'punch' | 'smash' | 'scissors' | 'huh' | 'hat' | 'rhino' | 'falcon' | 'group' | 'dunk' | 'pen' | 'snow' | 'bolt';
+export type AttackKind = 'punch' | 'smash' | 'scissors' | 'huh' | 'hat' | 'rhino' | 'falcon' | 'group' | 'dunk' | 'pen' | 'snow' | 'bolt' | 'fire';
 
 /** stun, slow and guard are frames; push and lift are speeds. */
 export interface Effect { stun: number; slow: number; push: number; lift: number }
@@ -22,10 +23,13 @@ export const EFFECTS = {
   hat: { stun: HAT.stun, slow: 0, push: 50, lift: 70 },
   rhino: { stun: 60, slow: 0, push: 300, lift: 210 },
   bolt: { stun: 80, slow: 60, push: 45, lift: 130 },
-} satisfies { punch: Effect[]; smash: Effect; scissors: Effect; hat: Effect; rhino: Effect; bolt: Effect };
+  fire: { stun: 80, slow: 60, push: 90, lift: 150 },
+} satisfies { punch: Effect[]; smash: Effect; scissors: Effect; hat: Effect; rhino: Effect; bolt: Effect; fire: Effect };
 const effectOf = (kind: Exclude<AttackKind, 'huh' | 'falcon' | 'group' | 'dunk' | 'pen' | 'snow'>, power: Power): Effect => (kind === 'punch' ? EFFECTS.punch[power] : EFFECTS[kind]);
 /** Immunity left over once a stun wears off. */
 const GUARD = 24;
+/** How long a racer smokes and glows after touching a fire. Only for show: the stun is in EFFECTS. */
+export const BURNT = 190;
 
 /** An attack that is dangerous this frame. Breakable parts of the map can test against its box too. */
 export interface Strike { by: number; kind: AttackKind; power: Power; box: Box; landed?: boolean }
@@ -69,7 +73,7 @@ export function resolve(fighters: Player[]): { strikes: Strike[]; hits: Hit[] } 
   const strikes = fighters.map(strikeOf).filter((s) => s !== null);
   const hits: Hit[] = [];
   for (const s of strikes) fighters.forEach((to, i) => {
-    if (i === s.by || to.finished || to.gone || to.guard || (s.kind !== 'rhino' && fighters[s.by].struck.includes(i)) || !overlaps(s.box, hurtBox(to))) return;
+    if (i === s.by || together(fighters, s.by, i) || to.finished || to.gone || to.guard || (s.kind !== 'rhino' && fighters[s.by].struck.includes(i)) || !overlaps(s.box, hurtBox(to))) return;
     if (s.kind !== 'rhino') fighters[s.by].struck.push(i);   // a rhino can turn and come again
     hits.push({ by: s.by, to: i, kind: s.kind, power: s.power, x: (fighters[s.by].x + to.x) / 2, y: to.y - 14 });
   });
@@ -92,6 +96,7 @@ export function applyHit(p: Player, kind: AttackKind, power: Power, away: number
   }
   p.frozen = 0;   // any other blow breaks the ice
   if (kind === 'scissors') { p.bald = true; p.still = 0; if (!p.bleed) p.bleed = BLEED.time; }
+  if (kind === 'fire') p.burnt = BURNT;
   const e = effectOf(kind, power);
   p.stun = Math.max(p.stun, e.stun); if (e.slow) p.slow = Math.max(p.slow, e.stun + e.slow); p.guard = p.stun + GUARD;
   p.vx = away * e.push; p.vy = -e.lift; p.grounded = false;

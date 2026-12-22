@@ -3,7 +3,7 @@ import type { Hit } from '../src/combat.ts';
 import type { Break } from '../src/platforms.ts';
 import { NO_INPUT } from '../src/physics.ts';
 import { MAX_PLAYERS, fromBits, packFighter, packPlatforms, type Lobby, type Phase, type Snapshot, type ToPlayer } from '../src/protocol.ts';
-import { FINALE_TIME } from '../src/finale.ts';
+import { CLOSING, FINALE_TIME } from '../src/finale.ts';
 import { cameLast, noTally, scoreLast, scoreRace, type Tally } from '../src/tally.ts';
 import { skyOf } from '../src/weather.ts';
 import { createWorld, stepWorld, type World } from '../src/world.ts';
@@ -58,7 +58,7 @@ export class Room {
     let m = this.members.find((m) => m.token === token);
     if (m) Object.assign(m, { here: true, local, send, queue: [] });
     else {
-      const racer = ROSTER.find((r) => !this.members.some((o) => o.racer === r));
+      const racer = ROSTER.find((r) => r !== 'Dev' && !this.members.some((o) => o.racer === r));   // DEV
       if (this.members.length >= MAX_PLAYERS || !racer) return null;
       m = { token, racer, local, send, here: true, ready: false, slot: -1, queue: [], last: 0, ack: -1, quiet: 0 };
       this.members.push(m);
@@ -146,7 +146,9 @@ export class Room {
           this.scored = true;
           this.tally = scoreRace(this.tally, racing.map((m) => ({ racer: m.racer, won: fighters[m.slot].place === 1 })));
         }
-        if (this.ending > LAST_CALL || racing.every((m) => !m.here || fighters[m.slot].finished)) {
+        // with everyone home there is nobody to wait for, but it still counts down
+        if (racing.every((m) => !m.here || fighters[m.slot].finished)) this.ending = Math.max(this.ending, LAST_CALL - CLOSING + 1);
+        if (this.ending > LAST_CALL) {
           const last = cameLast(racing.map((m) => fighters[m.slot]));
           this.tally = scoreLast(this.tally, racing.map((m, i) => ({ racer: m.racer, last: last[i] })));
           this.phase = 'over'; this.announce();
@@ -159,7 +161,7 @@ export class Room {
   private broadcast() {
     const world = this.world!, racing = this.members.filter((m) => m.slot >= 0).sort((a, b) => a.slot - b.slot);
     const snap: Snapshot = {
-      t: 'snap', r: this.race, count: this.count, f: world.fighters.map(packFighter), p: packPlatforms(world), j: world.projectiles, k: world.falcons, c: world.shut, seed: world.seed, sky: world.sky, w: world.storm,
+      t: 'snap', r: this.race, count: this.count, end: this.phase === 'race' && this.ending > LAST_CALL - CLOSING ? LAST_CALL - this.ending + 1 : 0, f: world.fighters.map(packFighter), p: packPlatforms(world), j: world.projectiles, k: world.falcons, c: world.shut, seed: world.seed, sky: world.sky, w: world.storm, ice: world.ice,
       a: racing.map((m) => m.ack), hits: this.hits, breaks: this.breaks,
     };
     this.hits = []; this.breaks = [];

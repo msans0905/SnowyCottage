@@ -1,15 +1,14 @@
 import { NO_INPUT, createPlayer, type Input, type Player } from './physics.ts';
 import { groundAt } from './level.ts';
 
-// The training dummy: wanders near the start and never fights back.
+// The training dummies: they wander near the start and never fight back.
 
 export interface Brain { seed: number; wait: number; dir: -1 | 0 | 1; hop: number }
 
-/** The stretch of road it keeps to. */
+/** The stretch of road they keep to. */
 export const DUMMY_AREA = { from: 240, to: 530 };
 
-export function createDummy(seed = 7): { body: Player; brain: Brain } {
-  const x = 330;
+export function createDummy(seed = 7, x = 330): { body: Player; brain: Brain } {
   return { body: { ...createPlayer('Dummy'), pace: 0.45, x, y: groundAt(x), facing: -1 }, brain: { seed, wait: 40, dir: 0, hop: 0 } };
 }
 

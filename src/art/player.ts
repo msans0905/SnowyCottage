@@ -1,4 +1,4 @@
-import { lookOf, type SkinName, type HairStyle, type Look } from '../characters.ts';
+import { OUTFITS, lookOf, type Outfit, type SkinName, type HairStyle, type Look } from '../characters.ts';
 import { OUTLINE } from './materials.ts';
 import { FILTH } from './stink.ts';
 import { Surface, mix } from './surface.ts';
@@ -6,6 +6,8 @@ import { Surface, mix } from './surface.ts';
 export type Pose = 'idle' | 'run' | 'rise' | 'fall' | 'cheer' | 'charge' | 'punch' | 'smash' | 'land' | 'dash' | 'hurt' | 'shout';
 export const FRAMES: Record<Pose, number> = { idle: 4, run: 8, rise: 1, fall: 1, cheer: 2, charge: 8, punch: 3, smash: 2, land: 1, dash: 1, hurt: 1, shout: 2 };
 
+/** Plax's. Base, lit, dark. */
+export const BLACK_CAP = [0x34304e, 0x524c72, 0x221e38];
 const BOOT = 0x6b3b34, BOOT_LIT = 0x8c5340;
 
 /**
@@ -31,9 +33,23 @@ const HAIR: Record<HairStyle, { top: number; rows: string[] }> = {
   cap: { top: -5, rows: [
     '......WWW........', '....cccCCCC......', '...ccCCCCCCCD....', '...cCCCCCCCCDD...', '..cCCCCCCCCCDcccc', '..CCCCCCCCCGGGGGC', '..DDDDDDDDGGGGGG.',
     '..-##-...........', '.-+#-............', '..-##-...........', '..-+-............', '...--............'] },
+  // on backwards: brim behind, and hair through the gap over the strap
+  backcap: { top: -5, rows: [
+    '......cccCC......', '....cccCCCCCC....', '...ccCCCCCCWWC...', '..ccCCCCCCCDDCD..', '..cCCCCCCD++#+D..', '..CCCCCCCD+##+D..', '..CCCCCCCccccccD.',
+    '...DDDDDDDDDDDD..', '...-+##-.........', '...-#+-..........', '...-#-...........'] },
   fringe: { top: -5, rows: [
     '.....+++.+++.....', '...+##+##+##++...', '..+##+###+##+#+..', '..+#+###+##+###+.', '..##+##+###+###-.', '..-##+###+##+##-.',
     '..-###+##+##+##-.', '..-####+##+#-#-..', '..-###-.-#.-#....', '..-##-...........', '...-#............'] },
+  // long waves down her back, parted off the forehead. Nothing on her head or behind her: it looked like ears and a tail
+  flowing: { top: -5, rows: [
+    '.....++++++......', '...++#+##+##+....', '..+##+###+##+#...', '..#+###+##+###-..', '.+##+##+###+##+-.', '.+#+###+##-.-##-.',
+    '..+##+##-....-#..', '..#+##+-......#..', '..+##+#-......-..', '..#+##-..........', '.+#+##-..........', '.+##+#-..........',
+    '.#+###-..........', '.+#+##-..........', '..+##+#-.........', '.+#+###-.........', '.#+##+#-.........', '..#+##+-.........',
+    '.+#+##-..........', '.-##+#-..........', '..-+##-..........', '...-#-...........'] },
+  // Mass's, pulled down over his ears: C c D brown wool, E the beige pattern
+  beanie: { top: -6, rows: [
+    '......ccccC......', '....ccCCCCCCD....', '...cCCCCCCCCCD...', '..cCECCCECCCECD..', '..cECECECECECED..', '..ECCCECCCECCCE..', '..cCCCCCCCCCCCD..',
+    '.ccccccccccccccD.', '.CDCCDCCDCCDCCDD.', '..-###...........', '..-##-...........', '...-#............'] },
   sack: { top: -6, rows: [
     '......Y.Y.Y......', '.....Y.YYY.Y.....', '.......+#-.......', '......DDDDD......', '.....+####-......', '....+#######-....', '...+#########-...', '...+##-####-#-...'] },
   messy: { top: -6, rows: [
@@ -48,7 +64,7 @@ export const PLAYER_W = 46, PLAYER_H = 40, PLAYER_FOOT = 37;
 
 /** One frame, facing right. */
 /** What a racer has lost: hair to the scissors, or the cap that was thrown. */
-export interface Missing { bald: boolean; hatless: boolean; rhino?: number; hoops?: number; losses?: number }
+export interface Missing { bald: boolean; hatless: boolean; rhino?: number; hoops?: number; losses?: number; phone?: number; skates?: number; armless?: boolean; outfit?: Outfit }
 const HIDE = [0x918eb4, 0xb4b2d0, 0x656288], HORN = [0xf6efe2, 0xd8c8b4];
 
 /** Where the feet and hands go: x from the middle, height off the floor. */
@@ -149,31 +165,84 @@ function starFrame(pose: Pose, i: number, bald: boolean) {
   return s;
 }
 
-function frame(look: Look, pose: Pose, i: number, { bald, hatless, rhino, hoops, losses }: Missing) {
+/** Where Kai holds his phone: x from the middle and height off the floor, for its middle. Up by his face, except while he swings. */
+export function phoneAt(pose: Pose, i: number): [number, number] {
+  const { bob, lean } = stance(pose, i);
+  return pose === 'hurt' ? [9, 21] : pose === 'smash' ? [10, 18] : [lean + 10, 19 - bob];
+}
+const CASE = [0x3a3f6e, 0x6470a8];
+
+function frame(look: Look, pose: Pose, i: number, { bald, hatless, rhino, hoops, losses, phone, skates, armless }: Missing) {
   if (hoops) return starFrame(pose, i, bald);
   const { coat, trim, scarf, hair } = look, skin = rhino ? HIDE : look.skin, legs = rhino ? HIDE : look.legs;
-  const s = new Surface(PLAYER_W, PLAYER_H), cx = PLAYER_W >> 1, floor = PLAYER_FOOT;
+  const s = new Surface(PLAYER_W, PLAYER_H), cx = PLAYER_W >> 1, floor = PLAYER_FOOT - (skates ? 2 : 0);   // up on the blades
   const { bob, feet, hands, ...stand } = stance(pose, i);
   let { lean } = stand;
+  if (skates && pose === 'run') {
+    // long pushes instead of steps: one foot glides while the other goes out behind
+    const q = Math.floor((i * 4) / FRAMES.run), out: [number, number] = q & 1 ? [-10, 4] : [-5, 1], on: [number, number] = [q & 1 ? 2 : 3, 0];
+    lean = q & 1 ? 4 : 3; feet[0] = q < 2 ? out : on; feet[1] = q < 2 ? on : out;
+    hands[0] = q < 2 ? [8, 12] : [-9, 13]; hands[1] = q < 2 ? [-8, 13] : [9, 12];
+  }
+  if (skates && pose === 'dash') { feet[0] = [-11, 5]; feet[1] = [1, 0]; }
+  const [phoneX, phoneY] = phoneAt(pose, i), swings = pose === 'punch' || pose === 'charge';
+  if (phone) hands[swings ? 0 : 1] = [phoneX - 1, phoneY - 4 + bob];
   const hip = floor - 8 + bob, top = floor - 20 + bob;
+  const open = look.front === 'suit' || look.front === 'jersey';
+  if (open && pose === 'idle') hands[1] = [-1, hands[1][1]];
   const limb = (x0: number, y0: number, x1: number, y1: number, c: number) => s.line(x0, y0, x1, y1, c, 3);
   const arm = ([hx, hy]: [number, number], back: boolean) => {
-    const sx = cx + lean + (back ? -3 : 2), sy = top + 4;
-    limb(sx, sy, cx + hx, floor - hy + bob, back ? coat[2] : coat[1]);
-    s.rect(cx + hx - 1, floor - hy - 1 + bob, 3, 3, back ? scarf[2] : scarf[0]);
+    // an arm further back leaves the tie, or the number, in view
+    const sx = cx + lean + (back ? -3 : open ? -1 : 2), sy = top + 4, sleeve = look.dress ? skin[back ? 2 : 0] : back ? coat[2] : coat[1];
+    if (look.dress) {
+      // slimmer, from a short red sleeve, so the dress shows behind it
+      s.line(sx, sy, cx + hx, floor - hy + bob, sleeve, 2); s.rect(sx - 1, sy - 2, 3, 4, coat[back ? 2 : 0]); if (!back) s.rect(sx - 1, sy - 2, 3, 1, coat[1]);
+    } else limb(sx, sy, cx + hx, floor - hy + bob, sleeve);
+    s.rect(cx + hx - 1, floor - hy - 1 + bob, look.dress ? 2 : 3, look.dress ? 2 : 3, look.dress ? sleeve : look.smart ? skin[back ? 2 : 0] : back ? scarf[2] : scarf[0]);
+    if (look.smart) s.rect(cx + hx - 1, floor - hy - 2 + bob, 3, 1, back ? 0xb4c0e0 : 0xf1f6ff);   // shirt cuffs
+    if (look.front === 'jersey') { const x = Math.round((sx + cx + hx) / 2), y = Math.round((sy + floor - hy + bob) / 2); s.rect(x - 1, y - 1, 3, 1, back ? 0xb4c0e0 : 0xffffff); s.rect(x - 1, y, 3, 1, trim[0]); }
+    if (look.dress && !back) s.set(cx + hx - 1, floor - hy - 1 + bob, 0xf5bd3f);   // a bracelet
   };
   const leg = ([fx, fy]: [number, number], back: boolean) => {
     limb(cx + (back ? -2 : 2), hip, cx + fx, floor - 4 - fy, back ? legs[2] : legs[0]);
-    const boot = rhino ? HIDE[2] : BOOT;
+    if (look.dress) {
+      // heels with a strap and a bow
+      const x = cx + fx, y = floor - fy;
+      s.rect(x - 1, y - 4, 3, 3, back ? legs[2] : legs[0]); s.rect(x - 1, y - 4, 3, 1, trim[0]);
+      s.rect(x - 1, y - 2, 5, 1, trim[0]); s.rect(x + 1, y - 1, 3, 1, trim[0]); s.rect(x - 1, y - 1, 1, 1, trim[2]); s.rect(x + 1, y - 3, 2, 1, trim[1]);
+      return;
+    }
+    if (skates) {
+      // white boots with laces, on steel blades that curl up at the toe
+      const x = cx + fx, y = floor - fy, [white, steel] = back ? [0xb4c0e0, 0x7d8fc4] : [0xf1f6ff, 0xb4c8ee];
+      s.rect(x - 2, y - 5, 5, 5, white); s.rect(x + 2, y - 2, 2, 2, white); s.rect(x - 2, y - 5, 5, 1, trim[back ? 2 : 0]); s.rect(x - 2, y - 1, 6, 1, back ? 0x7d8fc4 : 0xb4c0e0);
+      if (!back) { s.set(x + 1, y - 4, trim[0]); s.set(x + 2, y - 3, trim[0]); }
+      s.set(x - 1, y, steel); s.set(x + 2, y, steel); s.rect(x - 3, y + 1, 7, 1, back ? steel : 0xffffff); s.set(x + 4, y, back ? steel : 0xffffff);
+      return;
+    }
+    const boot = rhino ? HIDE[2] : look.smart ? trim[2] : BOOT;
     s.rect(cx + fx - 2, floor - 4 - fy, 5, 4, boot); s.rect(cx + fx + 2, floor - 2 - fy, 2, 2, rhino ? HORN[0] : boot);
     if (rhino) { s.set(cx + fx, floor - 1 - fy, HORN[0]); return; }
     s.rect(cx + fx - 2, floor - 5 - fy, 5, 1, back ? trim[2] : trim[0]);
-    if (!back) s.rect(cx + fx - 1, floor - 3 - fy, 2, 1, BOOT_LIT);
+    if (!back) s.rect(cx + fx - 1, floor - 3 - fy, 2, 1, look.smart ? 0x8a80b0 : BOOT_LIT);
   };
 
   if (rhino && pose === 'run') lean = 4;
   if (rhino) { s.line(cx - 6, hip - 2, cx - 10, hip - 5, HIDE[2]); s.rect(cx - 11, hip - 7, 2, 2, hair[0]); }
-  arm(hands[0], true); leg(feet[0], true); leg(feet[1], false);
+  if (!armless) arm(hands[0], true);   // while they are stretched out, scene.ts draws them
+  leg(feet[0], true); leg(feet[1], false);
+  if (look.dress) {
+    // a fitted top, and a skirt that flares out and swings behind her
+    const swing = pose === 'run' || pose === 'dash' ? -1 : 0;
+    s.rect(cx + lean - 3, top + 1, 7, 1, (x) => skin[x < cx + lean - 1 ? 2 : 0]);
+    s.set(cx + lean + 2, top + 1, 0xf5bd3f);   // necklace
+    for (let y = top + 2; y <= hip + 3; y++) {
+      const t = (y - top) / (hip - top), waist = 7, w = y < top + waist ? 4 - Math.max(0, y - top - 4) * 0.4 : 3 + (y - top - waist) * 0.72, x = Math.round(cx + lean * Math.max(0, 1 - t) + (y > top + waist ? swing : 0)), n = Math.round(w);
+      s.rect(x - n, y, n * 2 + 1, 1, coat[0]); s.rect(x - n, y, Math.max(1, n >> 1), 1, coat[2]); s.rect(x + n - 1, y, 2, 1, coat[1]);
+      if (y > top + waist + 1) { s.set(x - 1, y, coat[2]); s.set(x + 2, y, coat[2]); s.set(x + 1, y, coat[1]); }   // folds
+    }
+    s.rect(cx + lean * 0.4 - 3, top + 7, 7, 1, coat[2]);
+  } else {
   // coat
   for (let y = top + 1; y <= hip + 1; y++) {
     const t = (y - top) / (hip - top), w = 4 + t * 1.8, x = cx + lean * (1 - t);
@@ -181,6 +250,7 @@ function frame(look: Look, pose: Pose, i: number, { bald, hatless, rhino, hoops,
     s.rect(x - w, y, w * 2 + 1, 1, white ? 0xf6efe2 : coat[0]); s.rect(x - w, y, 2, 1, white ? 0xcfc3c0 : coat[2]); s.rect(x + w - 2, y, 2, 1, white ? 0xffffff : coat[1]);
   }
   s.rect(cx - 6, hip + 1, 13, 2, trim[0]); s.rect(cx - 6, hip + 2, 5, 1, trim[2]);
+  }
   if (losses && !rhino) {
     // an accident: a sagging, stained seat, and some of it down the leg
     s.rect(cx - 8, hip - 1, 4, 5, FILTH[2]); s.rect(cx - 9, hip, 1, 3, FILTH[2]); s.rect(cx - 8, hip - 1, 2, 2, FILTH[0]); s.rect(cx - 6, hip + 1, 4, 3, FILTH[1]);
@@ -192,9 +262,22 @@ function frame(look: Look, pose: Pose, i: number, { bald, hatless, rhino, hoops,
   if (look.front === 'scribble') { s.rect(px - 1, top + 6, 2, 1, OUTLINE); s.rect(px + 2, top + 6, 2, 1, OUTLINE); s.rect(px, top + 8, 3, 1, OUTLINE); }
   if (look.front === 'splash') { s.rect(px, top + 7, 2, 2, scarf[1]); s.set(px + 3, top + 6, scarf[0]); s.set(px + 2, top + 10, scarf[0]); }
   if (look.front === 'tie') { s.rect(px, top + 4, 4, 5, 0xf1f6ff); s.rect(px + 1, top + 4, 2, 7, scarf[0]); }
+  if (look.front === 'tee') { s.rect(px, top + 4, 4, 8, 0x232a58); s.rect(px, top + 4, 1, 8, coat[1]); s.set(px + 4, top + 7, 0xb4c0e0); }
+  if (look.front === 'suit') {
+    // white shirt and red tie between the lapels, a button, and a handkerchief
+    for (let y = 0; y < 7; y++) { const w = 5 - (y * 0.6 | 0); s.rect(px + 1, top + 1 + y, w, 1, 0xf1f6ff); s.set(px, top + 1 + y, coat[1]); s.set(px + 1 + w, top + 1 + y, coat[1]); }
+    s.rect(px + 2, top + 1, 3, 2, scarf[0]); s.rect(px + 3, top + 3, 2, 5, scarf[0]); s.rect(px + 3, top + 3, 1, 5, scarf[1]); s.set(px + 3, top + 8, scarf[2]);
+    s.set(cx + 3, top + 10, 0x8a80b0); s.rect(px - 3, top + 5, 2, 1, 0xf1f6ff);
+  }
+  if (look.front === 'jersey') {
+    // a white 7 edged in black, and a white line above the hem
+    s.rect(px + 1, top + 4, 5, 7, trim[0]); s.rect(px + 1, top + 5, 4, 1, 0xffffff); s.rect(px + 4, top + 6, 1, 1, 0xffffff); s.rect(px + 3, top + 7, 1, 1, 0xffffff); s.rect(px + 2, top + 8, 1, 2, 0xffffff);
+    s.rect(cx - 6, hip, 13, 1, 0xffffff);
+  }
   if (look.front === 'target') { s.rect(px - 2, top + 4, 5, 5, 0xf6efe2); s.rect(px - 1, top + 5, 3, 3, 0xd0413c); s.set(px, top + 6, 0xf6efe2); }
   // head
-  const hx = cx + lean, hy = top - 9;
+  // over a phone, his chin is on his chest
+  const hx = cx + lean + (phone ? 1 : 0), hy = top - (phone ? 8 : 9);
   s.rect(hx - 5, hy + 1, 11, 9, skin[0]); s.rect(hx - 4, hy + 10, 9, 1, skin[2]);
   if (look.pointed) for (let k = 0; k < 5; k++) s.rect(hx + 6 + k, hy + 2 + k * 0.7, 1, 7 - k * 1.5, k > 3 ? skin[2] : skin[0]);
   s.rect(hx - 3, hy + 5, 2, 2, skin[2]);
@@ -211,10 +294,18 @@ function frame(look: Look, pose: Pose, i: number, { bald, hatless, rhino, hoops,
   if (look.grin || pose === 'cheer') { s.rect(hx + 1, hy + 9, 4, 1, 0xffffff); s.set(hx, hy + 9, skin[2]); }
   else s.rect(hx + 3, hy + (look.glasses === undefined ? 8 : 9), 2, 1, skin[2]);
   if (look.glasses === undefined && look.beard !== 'full') s.set(hx, hy + 8, mix(skin[0], 0xe86a5c, 0.4));
+  if (phone && pose !== 'hurt') {
+    // eyes down, wide open, and his face lit by the screen
+    s.rect(hx + 3, hy + 3, 3, 7, mix(skin[0], 0xa8e4ff, 0.45)); s.rect(hx + 1, hy + 4, 5, 2, skin[0]); s.rect(hx + 1, hy + 5, 2, 1, skin[2]); s.rect(hx + 5, hy + 5, 1, 1, skin[2]);
+    s.rect(hx + 1, hy + 6, 3, 3, 0xffffff); s.rect(hx + 2, hy + 7, 2, 2, OUTLINE); s.rect(hx + 5, hy + 6, 1, 3, OUTLINE);
+  }
+  if (look.dress) { s.set(hx, hy + 4, OUTLINE); s.set(hx + 6, hy + 4, OUTLINE); s.rect(hx + 1, hy + 10, 4, 1, 0xd8606c); }   // lashes and lips
   if (pose === 'hurt') { s.rect(hx + 1, hy + 5, 5, 3, skin[0]); s.rect(hx + 1, hy + 6, 2, 1, OUTLINE); s.rect(hx + 5, hy + 6, 1, 1, OUTLINE); }
   // hair
   const paint: Record<string, number> = { '#': hair[0], '+': hair[1], '-': hair[2], C: 0x2f62c0, c: 0x4f86dc, D: look.style === 'sack' ? scarf[0] : 0x24468c, G: 0x2c8a5c, W: 0xf1f6ff, Y: 0xf5bd3f };
   if (look.uniform) Object.assign(paint, { C: 0x2b3f86, c: 0x4f6cc0, D: 0x1f2c62, G: 0x211a33, W: 0x4f6cc0 });
+  if (look.style === 'backcap') Object.assign(paint, { C: BLACK_CAP[0], c: BLACK_CAP[1], D: BLACK_CAP[2] });
+  if (look.style === 'beanie') Object.assign(paint, { C: 0x7a4a30, c: 0x9c6844, D: 0x54301f, E: 0xe8d4a8 });
   const cap = look.style === 'cap', style = cap && hatless ? 'curly' : look.style;
   if (bald) {
     // a bare, shiny head
@@ -222,8 +313,12 @@ function frame(look: Look, pose: Pose, i: number, { bald, hatless, rhino, hoops,
     s.rect(hx - 5, hy, 1, 8, skin[2]); s.rect(hx - 1, hy - 1, 4, 1, skin[1]); s.rect(hx, hy, 2, 1, 0xffffff);
   }
   // cut hair leaves a cap or a sack where it was
-  const kept = look.style === 'sack' ? '#+-D' : cap && !hatless ? 'CcDGW' : '';
-  HAIR[style].rows.forEach((row, j) => [...row].forEach((ch, k) => { if (ch !== '.' && (!bald || kept.includes(ch))) s.set(hx - 8 + k, hy + HAIR[style].top + j, paint[ch]); }));
+  const kept = look.style === 'sack' ? '#+-D' : cap && !hatless ? 'CcDGW' : look.style === 'backcap' ? 'CcDW' : look.style === 'beanie' ? 'CcDE' : '';
+  // long hair trails behind anyone moving
+  const trail = (j: number) => (style !== 'flowing' || (pose !== 'run' && pose !== 'dash' && pose !== 'rise') ? 0 : j > 17 ? 2 : j > 12 ? 1 : 0);
+  HAIR[style].rows.forEach((row, j) => [...row].forEach((ch, k) => { if (ch !== '.' && (!bald || kept.includes(ch))) s.set(hx - 8 + k - trail(j), hy + HAIR[style].top + j, paint[ch]); }));
+  // the brim of a cap worn backwards, out behind
+  if (look.style === 'backcap') { s.rect(hx - 11, hy + 1, 6, 1, BLACK_CAP[1]); s.rect(hx - 12, hy + 2, 7, 1, BLACK_CAP[0]); s.rect(hx - 12, hy + 3, 4, 1, BLACK_CAP[2]); }
   if (look.uniform) { s.rect(hx + 1, hy - 3, 3, 3, 0xf5bd3f); s.set(hx + 1, hy - 3, 0xffdc78); s.set(hx + 2, hy - 2, 0xffffff); }
   if (pose === 'shout' && i) { s.rect(hx + 2, hy + 7, 3, 4, 0x6c2436); s.rect(hx + 2, hy + 7, 3, 1, 0xffffff); }
   if (rhino) {
@@ -243,8 +338,14 @@ function frame(look: Look, pose: Pose, i: number, { bald, hatless, rhino, hoops,
     if (pose === 'shout' && i) s.rect(hx + 6, y + 8, 4, 2, 0x6c2436);
   }
   // scarf knot
-  s.rect(cx + lean - 5, top + 1, 11, 3, scarf[0]); s.rect(cx + lean - 5, top + 3, 10, 1, scarf[2]);
-  arm(hands[1], false);
+  if (!look.dress && !look.smart) { s.rect(cx + lean - 5, top + 1, 11, 3, scarf[0]); s.rect(cx + lean - 5, top + 3, 10, 1, scarf[2]); }
+  if (!armless) arm(hands[1], false);
+  if (phone) {
+    // held up on its end, the screen towards him. scene.ts changes what is on it
+    const x = cx + phoneX, y = floor - phoneY;
+    s.rect(x - 2, y - 4, 5, 8, CASE[0]); s.rect(x + 2, y - 4, 1, 8, CASE[1]); s.rect(x - 2, y - 3, 3, 6, 0xbfefff);
+    s.rect(x - 1, y + 2, 3, 2, scarf[swings ? 2 : 0]);
+  }
   s.outline(OUTLINE);
   return s;
 }
@@ -263,9 +364,9 @@ const painted = new Map<string, PlayerArt>();
 
 /** A character's pictures, painted the first time they are needed. */
 export function playerArt(name: SkinName, missing: Missing = { bald: false, hatless: false }) {
-  const key = `${name} ${missing.bald} ${missing.hatless} ${!!missing.rhino} ${!!missing.hoops} ${!!missing.losses && !missing.rhino && !missing.hoops}`;
+  const key = `${name} ${missing.bald} ${missing.hatless} ${!!missing.rhino} ${!!missing.hoops} ${!!missing.losses && !missing.rhino && !missing.hoops} ${!!missing.phone} ${!!missing.skates} ${!!missing.armless} ${missing.outfit}`;
   let art = painted.get(key);
-  if (!art) painted.set(key, art = paintPlayer(lookOf(name), missing));
+  if (!art) painted.set(key, art = paintPlayer({ ...lookOf(name), ...(missing.outfit && OUTFITS[missing.outfit]) }, missing));
   return art;
 }
 

@@ -2,7 +2,7 @@ import { STREAK, onFire } from './tally.ts';
 import { ROSTER, type SkinName } from './characters.ts';
 import { BANDITS, BOOST, SNOWBALL } from './goods.ts';
 import { GOAL_X, LEVEL_WIDTH, PLATFORMS, START, floorAt, groundAt } from './level.ts';
-import { BLEED, DEBT, DUNK, HOOPS, PEN, REEL, RHINO, SPIN, SYMBOLS, ULTS, ULT_FRAMES } from './ultimates.ts';
+import { BLEED, BUDDY, DEBT, DUNK, HOOPS, PEN, PHONE, SLING, REEL, RHINO, SKATES, SPIN, SYMBOLS, ULTS, ULT_FRAMES } from './ultimates.ts';
 
 // How one fighter moves and acts. No DOM, no clock, no randomness. The same
 // inputs always give the same result, so this can run on a server or be
@@ -59,6 +59,19 @@ export interface Player {
   puff: number;                   // left with the pen in their mouth, once Gio has passed
   mellow: number;                 // left slowed by it
   haze: number;                   // left with a blurred screen
+  grab: number[];                 // JP: who his arms are out to, nearest first
+  haul: number;                   // left of being pulled through the air by JP's arms, himself included
+  fromX: number; fromY: number;   // where that began
+  toX: number; toY: number;       // and where it ends
+  phone: number;                  // Kai: left watching his phone
+  stare: number;                  // the way to a phone they cannot look away from, -1 or 1, or 0. Set by the world
+  drawn: number;                  // how fast it draws them in, and which way
+  dashWay: 1 | -1;                // the way their latest dash goes, whichever way they look
+  skates: number;                 // Plax: left on skates
+  buddy: number;                  // Jonathan: left with Sienna beside him
+  follows: number;                // Sienna: whose side she is on. -1 for everyone else
+  foe: number;                    // Sienna: who she is after, or -1
+  rest: number;                   // Sienna: left until her next punch
   rhino: number;                  // Deez: left as a rhino
   reel: number;                   // Jewca: left of the square on every screen
   rolled: number;                 // Jewca: the symbol on the reel, 1 to 5
@@ -86,8 +99,7 @@ export interface Player {
   denied: number[];               // shops that threw them out for the smell
   evict: number;                  // left before the police do the same
   flying: boolean;                // DEV
-  burning: number;                // left alight before they are out
-  ashes: number;                  // no further on than this when they come back
+  burnt: number;                  // smoking, after touching a fire
   gone: number;                   // left out of play after falling in a pit
   dropping: boolean;              // falling back in from the sky
   finished: boolean;
@@ -129,9 +141,9 @@ export const SLOWED = 0.55;
 
 export const createPlayer = (character: SkinName = ROSTER[0]): Player => ({
   character, pace: 1, streak: 0, losses: 0,
-  x: START.x, y: START.y, vx: 0, vy: 0, facing: 1, grounded: true, airJumps: 1, airDashes: 1,
+  x: START.x, y: START.y, vx: 0, vy: 0, facing: 1, grounded: true, airJumps: 1, airDashes: 1, dashWay: 1, skates: 0, buddy: 0, follows: -1, foe: -1, rest: 0,
   coyote: 0, buffer: 0, drop: 0, held: { ...NO_INPUT }, tapDir: 0, dash: 0, dashWait: 0,
-  action: 'none', actionFrame: 0, power: 0, queued: 0, struck: [], chipped: [], stun: 0, slow: 0, guard: 0, ultWait: 0, ults: 0, bleed: 0, still: 0, confused: 0, bald: false, hatless: false, hoops: 0, pen: 0, puff: 0, mellow: 0, haze: 0, rhino: 0, reel: 0, rolled: 0, buys: 0, buyTime: 0, shield: 0, bought: [], spin: 0, spins: 0, owed: 0, debt: 0, rush: 0, boost: 0, ghost: 0, snow: false, snowWait: 0, thrown: 0, frozen: 0, raid: 0, checks: 0, zone: 0, search: 0, browse: 0, served: [], denied: [], evict: 0, flying: false, burning: 0, ashes: 0, gone: 0, dropping: false, finished: false, finishedAt: 0, place: 0, frame: 0,
+  action: 'none', actionFrame: 0, power: 0, queued: 0, struck: [], chipped: [], stun: 0, slow: 0, guard: 0, ultWait: 0, ults: 0, bleed: 0, still: 0, confused: 0, bald: false, hatless: false, hoops: 0, pen: 0, grab: [], haul: 0, fromX: 0, fromY: 0, toX: 0, toY: 0, phone: 0, stare: 0, drawn: 0, puff: 0, mellow: 0, haze: 0, rhino: 0, reel: 0, rolled: 0, buys: 0, buyTime: 0, shield: 0, bought: [], spin: 0, spins: 0, owed: 0, debt: 0, rush: 0, boost: 0, ghost: 0, snow: false, snowWait: 0, thrown: 0, frozen: 0, raid: 0, checks: 0, zone: 0, search: 0, browse: 0, served: [], denied: [], evict: 0, flying: false, burnt: 0, gone: 0, dropping: false, finished: false, finishedAt: 0, place: 0, frame: 0,
 });
 
 const toward = (v: number, target: number, by: number) =>
@@ -164,7 +176,7 @@ export function fallOut(p: Player) {
   begin(p, 'none');
   Object.assign(p, {
     x, y: groundAt(x) - RESPAWN.height, vx: 0, vy: 0, grounded: false, gone: RESPAWN.wait, dropping: false,
-    stun: 0, slow: 0, frozen: 0, search: 0, evict: 0, burning: 0, still: 0, hoops: 0, pen: 0, puff: 0, mellow: 0, rhino: 0, spin: 0, debt: 0, dash: 0, buffer: 0, coyote: 0, queued: 0, drop: 0, airJumps: 1, airDashes: 1,
+    stun: 0, slow: 0, frozen: 0, search: 0, evict: 0, burnt: 0, still: 0, hoops: 0, pen: 0, grab: [], haul: 0, skates: 0, phone: 0, stare: 0, drawn: 0, puff: 0, mellow: 0, rhino: 0, spin: 0, debt: 0, dash: 0, buffer: 0, coyote: 0, queued: 0, drop: 0, airJumps: 1, airDashes: 1,
   });
 }
 
@@ -176,12 +188,21 @@ export function step(p: Player, raw: Input, broken: readonly number[] = [], icy 
   p.frame++;
   const special = ULTS[p.character], timing = special && ULT_FRAMES[special.kind];
   // Long ultimates start their cooldown when they end
-  if (!p.rhino && !p.hoops && !p.pen && !p.buys && !p.reel) p.ultWait = less(p.ultWait);
+  if (!p.rhino && !p.hoops && !p.pen && !p.phone && !p.skates && !p.buddy && !p.buys && !p.reel) p.ultWait = less(p.ultWait);
   p.reel = less(p.reel); p.haze = less(p.haze); p.boost = less(p.boost); p.ghost = less(p.ghost); p.snowWait = less(p.snowWait); p.raid = less(p.raid);
   if (!p.ultWait) p.hatless = false;
   if (p.gone) {
     p.held = { ...raw };
     if (--p.gone === 0) { p.dropping = true; p.vy = MAX_FALL; p.guard = RESPAWN.guard; }
+    return;
+  }
+  if (p.haul) {
+    // Along a low arc, out of everyone's hands including their own. Nothing but a falcon can touch them
+    p.held = { ...raw }; p.vx = p.vy = 0; p.grounded = false; p.guard = Math.max(p.guard, 2);
+    const mine = p.grab.length > 0, t = 1 - --p.haul / SLING.haul, along = t * t * (3 - 2 * t);
+    p.x = p.fromX + (p.toX - p.fromX) * along;
+    p.y = Math.min(groundAt(p.x - BODY.half), groundAt(p.x + BODY.half), p.fromY + (p.toY - p.fromY) * along - (mine ? 34 : 14) * 4 * t * (1 - t));
+    if (!p.haul) { if (mine) { p.vx = SLING.after; p.grab = []; } else p.stun = SLING.stun; }
     return;
   }
   if (p.frozen) {
@@ -215,11 +236,12 @@ export function step(p: Player, raw: Input, broken: readonly number[] = [], icy 
   const tapped = pressed('left') ? -1 : pressed('right') ? 1 : 0;
   p.held = { ...raw };
 
-  if (p.finished) p.bleed = p.confused = p.hoops = p.pen = p.puff = p.mellow = p.haze = p.boost = p.ghost = p.checks = p.burning = p.rhino = p.reel = p.buys = p.buyTime = p.spin = p.debt = 0;
+  if (p.finished) p.bleed = p.confused = p.hoops = p.pen = p.skates = p.phone = p.stare = p.drawn = p.puff = p.mellow = p.haze = p.boost = p.ghost = p.checks = p.burnt = p.rhino = p.reel = p.buys = p.buyTime = p.spin = p.debt = 0;
   if (p.bleed && !p.shield && --p.bleed === 0) { fallOut(p); return; }
-  if (p.burning && --p.burning === 0) { p.x = Math.min(p.x, p.ashes); fallOut(p); return; }
+  p.burnt = less(p.burnt);
   p.confused = less(p.confused);
-  p.pen = less(p.pen); p.puff = less(p.puff); p.mellow = less(p.mellow);
+  p.pen = less(p.pen); p.phone = less(p.phone); p.skates = less(p.skates); p.puff = less(p.puff); p.mellow = less(p.mellow);
+  if (!p.finished) p.buddy = less(p.buddy);   // home together, she stays
   p.stun = less(p.stun); p.slow = less(p.slow); p.guard = less(p.guard);
   if (p.debt && --p.debt === 0 && p.owed === SYMBOLS) { fallOut(p); return; }   // the min win
   if (p.shield) { p.shield--; p.guard = Math.max(p.guard, 2); }
@@ -248,11 +270,15 @@ export function step(p: Player, raw: Input, broken: readonly number[] = [], icy 
   if (p.action === 'ult' && special!.kind === 'rhino' && p.actionFrame === timing!.hit) p.rhino = RHINO.time;
   if (p.action === 'ult' && special!.kind === 'hoops' && p.actionFrame === timing!.hit) p.hoops = HOOPS.time;
   if (p.action === 'ult' && special!.kind === 'pen' && p.actionFrame === timing!.hit) p.pen = PEN.time;
+  if (p.action === 'ult' && special!.kind === 'phone' && p.actionFrame === timing!.hit) p.phone = PHONE.time;
+  if (p.action === 'ult' && special!.kind === 'skates' && p.actionFrame === timing!.hit) p.skates = SKATES.time;
+  if (p.action === 'ult' && special!.kind === 'buddy' && p.actionFrame === timing!.hit) p.buddy = BUDDY.time;
   if (p.action === 'ult' && p.actionFrame >= timing!.total) begin(p, 'none');
-  if (ult && special && p.action === 'none' && !p.ultWait && !p.hatless && !p.rhino && !p.hoops && !p.pen && !p.reel && !p.buys) {
+  if (ult && special && p.action === 'none' && !p.ultWait && !p.hatless && !p.rhino && !p.hoops && !p.pen && !p.phone && !p.skates && !p.buddy && !p.reel && !p.buys) {
     begin(p, 'ult'); p.ultWait = special.cooldown; p.ults++; p.dash = 0;
     if (special.kind === 'slots') p.reel = REEL.time;
   }
+  if (p.action === 'ult' && special!.kind === 'sling') p.facing = 1;   // always the way the race goes
   p.queued = punch ? 10 : less(p.queued);
   if (p.action === 'none' && p.queued) { begin(p, 'charge'); p.queued = 0; }
   if (p.action === 'charge' && !input.punch) {
@@ -261,8 +287,8 @@ export function step(p: Player, raw: Input, broken: readonly number[] = [], icy 
     if (p.hoops && powerAt(held) === 2) {
       begin(p, 'dunk');
       p.vy = -DUNK.up; p.grounded = false; p.dash = 0;
-    } else if (p.snow && !p.snowWait && !p.hoops && !powerAt(held)) {
-      // A star has a basketball in that hand, and a rhino never gets this far
+    } else if (p.snow && !p.snowWait && !p.hoops && !p.phone && !powerAt(held)) {
+      // A star has a basketball in that hand, Kai has his phone, and a rhino never gets this far
       begin(p, 'throw');
       p.actionFrame = Math.min(held, PUNCH.hit - 1); p.snowWait = SNOWBALL.wait; p.thrown++;
     } else {
@@ -279,26 +305,27 @@ export function step(p: Player, raw: Input, broken: readonly number[] = [], icy 
 
   // Dash: the way they are steering, or facing when they are not
   if (tapped) p.tapDir = tapped;
-  if (pressed('dash') && p.action === 'none' && !p.rhino && !p.puff && !p.dashWait && (p.grounded || p.airDashes)) {
+  if (pressed('dash') && p.action === 'none' && !p.rhino && !p.puff && !p.phone && !p.dashWait && (p.grounded || p.airDashes)) {
     const way = (input.left && input.right ? p.tapDir : Number(input.right) - Number(input.left)) || p.facing;
-    p.dash = p.hoops ? HOOPS.dash.frames : DASH.frames; p.dashWait = DASH.wait; p.facing = way as 1 | -1;
+    p.dash = p.hoops ? HOOPS.dash.frames : DASH.frames; p.dashWait = DASH.wait; p.facing = p.dashWay = way as 1 | -1;
     p.rush = Math.min(DASH.most, Math.max(0, p.vx * way));
     if (!p.grounded) p.airDashes--;
   }
 
   // Sideways speed
   const dir = rooted ? 0 : input.left && input.right ? p.tapDir : Number(input.right) - Number(input.left);
-  if (dir && dir !== p.facing) p.dash = 0;
+  if (dir && dir !== p.dashWay) p.dash = 0;
   // A punch can be turned up to and including the frame it lands
   const swinging = ((p.action === 'punch' || p.action === 'throw') && p.actionFrame > PUNCH.hit && p.actionFrame < PUNCH.over) || (p.action === 'ult' && p.actionFrame > timing!.hit);
   if (dir && !swinging) p.facing = dir as 1 | -1;
+  if (p.stare) p.facing = p.stare as 1 | -1;   // whatever they do, even running or dashing the other way
   const weight = p.hoops ? 1 : p.action === 'charge' ? 1 - (1 - CHARGE.speed) * Math.min(1, p.actionFrame / CHARGE.purple) : 1;
-  const fast = p.rhino || p.hoops || p.pen;
-  const share = p.pace * (onFire(p.streak) ? STREAK.pace : 1) * (p.boost ? (fast ? BOOST.stacked : BOOST.pace) : 1) * (p.rhino ? RHINO.pace : p.hoops ? HOOPS.pace : p.pen ? PEN.pace : 1) * Math.min(p.mellow ? PEN.share : 1, p.slow ? SLOWED : 1, p.debt ? DEBT[p.owed].share : 1) * weight * (p.bleed ? p.bleed / BLEED.time : 1);
-  const grip = icy ? ICE : FIRM;
+  const fast = p.rhino || p.hoops || p.pen || p.skates || p.buddy;
+  const share = p.pace * (onFire(p.streak) ? STREAK.pace : 1) * (p.boost ? (fast ? BOOST.stacked : BOOST.pace) : 1) * (p.rhino ? RHINO.pace : p.hoops ? HOOPS.pace : p.pen ? PEN.pace : p.skates ? SKATES.pace : p.buddy ? BUDDY.pace : 1) * Math.min(p.mellow ? PEN.share : 1, p.slow ? SLOWED : 1, p.debt ? DEBT[p.owed].share : 1) * weight * (p.bleed ? p.bleed / BLEED.time : 1);
+  const grip = p.skates ? SKATES.grip : icy ? ICE : FIRM;
   if (rooted) p.vx = p.action === 'dunk' ? p.facing * DUNK.forward : 0;
   else if (p.stun) p.vx = toward(p.vx, 0, KNOCKED_STOP * DT);
-  else if (p.dash) p.vx = p.facing * (p.hoops ? HOOPS.dash.speed / HOOPS.pace : DASH.speed) * share + p.facing * p.rush * DASH.carry;
+  else if (p.dash) p.vx = p.dashWay * (p.hoops ? HOOPS.dash.speed / HOOPS.pace : DASH.speed) * share + p.dashWay * p.rush * DASH.carry;
   else {
     const top = RUN * share * ((p.action === 'punch' || p.action === 'throw' || p.action === 'ult') && p.grounded ? PUNCH.speed : 1), way = Math.sign(p.vx);
     if (Math.abs(p.vx) > top && dir !== -way) p.vx = toward(p.vx, way * top, (p.grounded ? GROUND_DRAG * grip.stop : AIR_DRAG) * DT);
@@ -311,7 +338,7 @@ export function step(p: Player, raw: Input, broken: readonly number[] = [], icy 
   p.coyote = p.grounded ? 6 : less(p.coyote);
   p.buffer = jump ? 7 : less(p.buffer);
   if (!rooted && !p.stun) {
-    if (p.dash && ((p.buffer && p.coyote) || (jump && p.airJumps))) p.vx = p.facing * Math.min(Math.abs(p.vx), RUN * share);
+    if (p.dash && ((p.buffer && p.coyote) || (jump && p.airJumps))) p.vx = p.dashWay * Math.min(Math.abs(p.vx), RUN * share);
     if (p.buffer && p.coyote) {
       p.vy = -JUMP * spring; p.buffer = 0; p.coyote = 0; p.grounded = false; p.dash = 0;
     } else if (jump && p.airJumps) {
@@ -326,12 +353,13 @@ export function step(p: Player, raw: Input, broken: readonly number[] = [], icy 
   else if (p.dash) p.vy = 0;
   else p.vy = Math.min(MAX_FALL, p.vy + (p.vy < 0 ? RISE_GRAVITY : FALL_GRAVITY) * DT);
   if (p.dash && p.ghost) p.guard = Math.max(p.guard, 1);   // for this step only, so it ends with the dash
-  if (p.dash && --p.dash === 0) p.vx = p.facing * Math.min(Math.abs(p.vx), RUN * share * DASH.keep);   // the rest wears off
+  if (p.dash && --p.dash === 0) p.vx = p.dashWay * Math.min(Math.abs(p.vx), RUN * share * (p.skates ? 1 : DASH.keep));   // the rest wears off
 
   // Sideways: a taller piece of ground is a wall.
   const half = BODY.half;
-  let x = Math.max(half, Math.min(LEVEL_WIDTH - half, p.x + p.vx * DT));
-  if (p.vx && floorAt(x + Math.sign(p.vx) * half) < p.y - 1) { x = p.x; p.vx = 0; p.dash = 0; }
+  const going = p.vx + p.drawn;
+  let x = Math.max(half, Math.min(LEVEL_WIDTH - half, p.x + going * DT));
+  if (going && floorAt(x + Math.sign(going) * half) < p.y - 1) { x = p.x; p.vx = 0; p.dash = 0; }
   p.x = x;
 
   // Down: solid ground, or a one-way platform crossed from above this frame.
@@ -360,5 +388,5 @@ export function step(p: Player, raw: Input, broken: readonly number[] = [], icy 
   if (p.y > groundAt(p.x) + LOST) { fallOut(p); return; }
 
   // On foot, in the air or knocked over it: past the line is past the line
-  if (p.x >= GOAL_X && !p.finished) { p.finished = true; p.finishedAt = p.frame; }
+  if (p.x >= GOAL_X && !p.finished && p.follows < 0) { p.finished = true; p.finishedAt = p.frame; }
 }

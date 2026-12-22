@@ -113,3 +113,13 @@ test('Beaverton has its sign at the way in, and two villagers in the snow', () =
   assert.equal(here[0], 'beaverton');
   assert.ok(here.includes('squatRed') && here.includes('squatBlue'));
 });
+
+test('Pirates and Crusties are neighbours in Beaverton, with room between them', () => {
+  const at = (kind: string) => HOUSES.find((h) => h.kind === kind)!, [a, b] = [at('pirates'), at('crusties')], gap = b.x - a.x - buildingWidth(BUILDINGS.pirates);
+  for (const h of [a, b]) { assert.equal(ZONES[zoneIndexAt(h.x)].id, 'beaverton'); assert.ok(!('flip' in h), 'or the name would be back to front'); }
+  assert.ok(gap > 30 && gap < 120, `${gap}`); assert.equal(HOUSES.indexOf(b) - HOUSES.indexOf(a), 1);
+});
+
+test('there is one M&M statue, towards the end but well before the finish, in every race', () => {
+  const all = PROPS.filter(([k]) => k === 'statue'); assert.equal(all.length, 1); assert.ok(all[0][1] > GOAL_X * 0.75 && all[0][1] < GOAL_X - 1000);
+});

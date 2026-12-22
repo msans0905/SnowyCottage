@@ -3,7 +3,8 @@ import { START, groundAt } from './level.ts';
 import { DT, NO_INPUT, type Input } from './physics.ts';
 import { Music } from './music.ts';
 import { PLOPPED, TALLIED, Scene } from './scene.ts';
-import { ANNOUNCED, FINALE, FINALE_X, newFinale, stepFinale, type Finale } from './finale.ts';
+import { dogWeather } from './dog.ts';
+import { ANNOUNCED, CLOSING, announcement, FINALE, FINALE_X, newFinale, stepFinale, type Finale } from './finale.ts';
 import { noTally, onFire, scoreRace, type Tally, type Wins } from './tally.ts';
 import { Party } from './party.ts';
 import { cardUnder, moveToFree, type Direction } from './select.ts';
@@ -102,8 +103,9 @@ let time = 0;
 let endAsked = 0;
 const party = document.body.dataset.party ? new Party(document.body.dataset.party, partyChanged) : null;
 
-/** Steps since the race was over. */
-let over = 0;
+/** Steps since the race was over, and, playing alone, steps of the 3, 2, 1 before that. A party's host counts its own. */
+let over = 0, closing = 0;
+const ending = () => (party ? racing?.end ?? 0 : !choosing && !over && world.fighters[0].finished ? CLOSING - closing : 0);
 /** The winner going into the cottage, then the scoreboard in front of it. */
 let finale: Finale | null = null;
 const BOARD = FINALE.result + FINALE.enter, SKIP = BOARD + PLOPPED + 30;
@@ -116,6 +118,7 @@ const tally = (): Tally => (party ? party.lobby ?? noTally() : solo);
 function afterRace() {
   const done = !choosing && (party ? !!racing && party.lobby?.phase === 'over' : world.fighters[0].finished);
   if (!done) { over = 0; return; }
+  if (!party && closing < CLOSING) { closing++; return; }
   over++;
   if (over === 1 && !party) {
     solo = scoreRace(solo, [{ racer, won: true }]);
@@ -130,7 +133,8 @@ function afterRace() {
   const { winners, open } = finale;
   if (over > FINALE.result) stepFinale(finale);
   if (finale.open !== open) speakers.play('race/door');
-  if (finale.age === ANNOUNCED && winners.length) status.textContent = `${winners.join(' and ')} ${winners.length > 1 ? 'have' : 'has'} entered the cottage!`;
+  if (finale.age === ANNOUNCED && dogWeather(finale.world.sky)) speakers.play('race/woof');
+  if (finale.age === ANNOUNCED && winners.length) status.textContent = announcement(finale).join(' ');
   if (over === BOARD + TALLIED) speakers.play(winners.some((n) => onFire(tally().streaks[n])) ? 'race/streak' : 'race/tally');
   if (over === BOARD + PLOPPED) {
     const last = finale.world.fighters.filter((f) => f.losses).map((f) => f.character);
@@ -200,7 +204,7 @@ function move(dir: Direction) {
 
 /** Cut to the world as it is now. */
 function show() {
-  over = 0; finale = null; scene.look = null; document.body.classList.remove('finale');
+  over = closing = 0; finale = null; scene.look = null; document.body.classList.remove('finale');
   scene.snap(world); speakers.reset();
 }
 
@@ -287,7 +291,7 @@ function loop(now: number) {
         const p = world.fighters[scene.me];
         if (p.finished && !before) status.textContent = `You finished in place ${p.place}.`;
       } else stepWorld(world, []);
-      scene.update(world); speakers.follow(world, scene.me, racing?.count); afterRace();
+      scene.update(world); speakers.follow(world, scene.me, racing?.count, ending()); afterRace();
       continue;
     }
     const input = read(), player = world.fighters[scene.me], done = player.finished;
@@ -295,8 +299,9 @@ function loop(now: number) {
     stepWorld(world, [input]);
     if (started && !player.finished) time += DT;
     if (player.finished && !done) status.textContent = `You reached Mass's cottage in ${Math.floor(time)} seconds.`;
-    scene.update(world); speakers.follow(world, scene.me); afterRace();
+    scene.update(world); speakers.follow(world, scene.me, 0, ending()); afterRace();
   }
+  speakers.rumble(!choosing && world.sky.weather === 'storm');
   speakers.ambience(choosing ? null : world.sky.weather === 'clear' ? null : world.sky.weather === 'snow' ? 'weather/wind' : 'weather/rain');
   scene.render(out, finale?.world ?? world, {
     time, started: started || !!party, touch, choosing, boxes, notes: notes(),

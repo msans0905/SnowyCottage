@@ -1,8 +1,8 @@
-# Snowy Cottage: rules and lore
+# Mass' Cottage: rules and lore
 
 ## The idea
 
-One snowy day, eleven friends race through the village to Mass's cottage on the hill. Some days they set out in bright sunshine, some at sunset and some under the stars.
+One snowy day, twelve friends race through the village to Mass's cottage on the hill. Some days they set out in bright sunshine, some at sunset and some under the stars.
 
 **First to Mass's cottage wins.** Fighting never wins the race by itself. It slows rivals down and buys you ground.
 
@@ -10,9 +10,9 @@ The road runs through six places:
 
 1. **Cottage Row**, among the cottages and gardens
 2. **Market Square**, past the stalls
-3. **Beaverton**. Mind the two villagers who couldn't wait
+3. **Beaverton**, home of two restaurants, Pirates and Crusties. Mind the two villagers who couldn't wait
 4. **Pinewood Trail**, through the pines
-5. **Frozen Falls**, all ice and crystals
+5. **Frozen Falls**, all ice and crystals. Look for the M&M statue after the lake
 6. **Lantern Hill**, up to Mass's cottage
 
 ## Rules
@@ -24,7 +24,8 @@ The road runs through six places:
 - **Finishing:** the line is under the arch in front of Mass's cottage. Getting past it counts however you do it, even in the air or knocked across.
 - **Scoreboard:** after every race, whoever came first gets a mark beside their character's name. It belongs to the character, not to whoever was playing them, and stays until the host closes the party. On your own, it stays until you close the tab.
 - **The winner goes in:** when a race is over, everyone watches the winner walk into Mass's cottage. Then comes the scoreboard, then choosing racers again.
-- **Win streak:** a character who wins 3 races in a row catches fire. They get a flame beside their wins, flames around them that everyone can see, on the select screen too, and run 10% faster until they lose a race. Like the marks, it belongs to the character. Sitting a race out does not end it.
+- **Win streak:** a character who wins 3 races in a row catches fire. They get a flame beside their wins, glow like hot coals for everyone to see, on the select screen too, and run 10% faster until they lose a race. Like the marks, it belongs to the character. Sitting a race out does not end it.
+- **Jonathan and Sienna:** if Jonathan wins with Sienna still beside him, they walk into the cottage together.
 - **Coming last:** the character who came last is shown on the scoreboard, and goes into their next race smelling as if they had an accident. Everyone sees a poo on their card when choosing racers: bigger after two last places in a row, old and crusty after three. It looks worse but does nothing more. It lasts until that character finishes a race without coming last. If some racers never finish, last is whoever is furthest back.
 - **The smell:** any shopkeeper has a 10% chance of noticing it, and throws you out a quarter of a second after you stop. That shop will not have you back that race, but it stays open for everyone else. If the Zyn Bandits' police were coming anyway, they turn up after the usual wait, and they have the same chance of minding the smell and throwing you out too. Nobody smells while they are a rhino or a basketball star.
 - **Locking in:** in a party, everyone chooses a racer and locks it in before every race. The host can only start once everyone has.
@@ -36,9 +37,10 @@ Every race has one time of day and one kind of weather, the same for everyone. D
 
 - **Snow:** sheets of ice lie on parts of the road. You take longer to get going, turn and stop on them.
 - **Rain:** wet, but harmless.
+- **Muttley:** a pirate dog who only comes out when it rains, thunderstorms included. There are 1 to 3 of him along the road, sitting, lying about or fast asleep. He is just happy to see you. After a rainy race he is also asleep outside Mass's cottage, until the winner wakes him. In any other weather he is nowhere to be found.
 - **Thunderstorm:** lightning strikes every few seconds. Sparks and a **!** show where it is about to land, unless it is far away and harmless.
   - **It can hit a racer,** who is stunned for over a second, along with anyone right beside them. Ghost dashing, being a rhino or anything else that protects you works.
-  - **It can hit a tree or something wooden,** which burns for 6 seconds. The flames at the bottom are the dangerous part, and low enough to jump. Touch them and you run about on fire, then you are out, and drop back in before the fire.
+  - **It can hit a tree or something wooden,** which burns for 6 seconds. The flames at the bottom are the dangerous part, and low enough to jump. Run into them and you get burnt: thrown back, covered in soot and stunned for over a second.
   - **It can hit a shopkeeper,** about 1 strike in 100. That shop has nobody to serve you for the rest of the race.
 
 ## Controls
@@ -144,19 +146,33 @@ The max win and the min win each come up 7.5% of the time. The other four are eq
 
 ### Jonathan
 
-No ultimate yet.
+**Sienna.** He whistles, and Sienna turns up in her red dress and runs with him for 12 seconds. He puts on a suit and a red tie for her, and runs 15% faster while she is there.
+
+She keeps a little behind him and punches whoever is nearest to her, but never him. Once she is after someone she stays after them until someone else gets closer, or until Jonathan is nearly off the screen. Then she goes straight back to him.
+
+You can hit her, freeze her or knock her into a pit, but she is back at his side in under half a second. She keeps going if Jonathan falls in a pit himself. If he finishes before her time is up, she stays with him and stops fighting. She is not in the race: she can't win it, and nobody can choose her.
 
 ### JP
 
-No ultimate yet.
+**Slingshot.** His arms stretch out and grab the next two people ahead of him, as far as he can see. He yanks them back and flings himself forward, landing in between them. They need a moment to recover.
+
+With only one person ahead he lands just past them. With nobody ahead his arms spring back empty, and he can try again after 1 second. Hitting him while his arms are out makes him let go. He reaches past anyone who is protected, and nobody is ever dropped into a pit.
 
 ### Kai
 
-No ultimate yet.
+**Tough Phone Watching.** Gets his phone out and can't stop watching it for 6 seconds. He can still run, jump, double jump and fight, but he can't dash or throw snowballs.
+
+Anyone near him, even without touching him, has to look at it too. They turn to face him and are slowly pulled towards him, whichever side they are on. Running away still works, just slower, and someone behind him can use the pull to catch up. Dashing gets out faster. Ghost dashing, being a rhino or anything else that protects you works.
 
 ### Mass
 
-**Falcons.** Calls 1 to 5 falcons, but never more than 60% of the players. They hover over everyone for 1 second, then each dives at a different person and puts them out. Each falcon has a 2.5% chance of turning on Mass instead.
+**Falcons.** Pulls on his red Falcons jersey and a brown beanie, and calls 1 to 5 falcons, but never more than 60% of the players. They hover over everyone for 1 second, then each dives at a different person and puts them out. Each falcon has a 2.5% chance of turning on Mass instead.
+
+### Plax
+
+**Ice skates.** Laces up a pair of skates for 6 seconds and goes half as fast again, on the road, the roofs, anything. He keeps sliding after letting go, but turns and stops far better than anyone in boots.
+
+Everything he skates over turns to ice for the rest of the race. Anyone who crosses it slips about just like on the ice on snowy days, without the extra speed. That includes Plax once the skates are off. If a frozen ledge or bridge breaks, it grows back without the ice.
 
 ### Seb
 

@@ -1,10 +1,12 @@
 import type { CharacterName } from './characters.ts';
 import type { Tally } from './tally.ts';
-import { FAIR, newStorm, onIce, stepWeather, type Sky, type Storm } from './weather.ts';
+import { FAIR, newStorm, stepWeather, type Sky, type Storm } from './weather.ts';
+import { layIce, onIce, type Sheet } from './ice.ts';
 import type { SkinName } from './characters.ts';
 import { resolve, type Hit, type Strike } from './combat.ts';
+import { createBuddy, lead } from './buddy.ts';
 import { createDummy, think, type Brain } from './dummy.ts';
-import { SHOPS } from './level.ts';
+import { START, SHOPS } from './level.ts';
 import { newPlatforms, stepPlatforms, type Break, type PlatformState } from './platforms.ts';
 import { stepProjectiles, type Projectile } from './projectiles.ts';
 import { stepShops } from './shops.ts';
@@ -15,7 +17,7 @@ import { NO_INPUT, createPlayer, step, type Input, type Player } from './physics
 // compared or sent, and any device given the same inputs gets the same race.
 
 export interface World {
-  /** Racers first, in the order their inputs are given, then anything with a brain. */
+  /** Racers first, in the order their inputs are given, then Sienna if Jonathan is racing, then anything with a brain. */
   fighters: Player[];
   /** Computer control, by position in fighters. */
   brains: Record<number, Brain>;
@@ -29,6 +31,8 @@ export interface World {
   sky: Sky;
   /** Lightning, and what it has done. Empty in any other weather. */
   storm: Storm;
+  /** What Plax has frozen. */
+  ice: Sheet[];
   /** What happened on the latest step. */
   strikes: Strike[];
   hits: Hit[];
@@ -37,20 +41,23 @@ export interface World {
 
 const LINE_UP = 16;
 
-/** Fair weather unless told otherwise. Real races pass skyOf(seed). */
+/** dummy: with the two training dummies. Fair weather unless told otherwise; real races pass skyOf(seed). */
 export function createWorld(racers: SkinName[], dummy = true, seed = 1, { streaks = {}, losses = {} }: Partial<Tally> = {}, sky = FAIR): World {
   // Lined up behind the start, so nobody begins inside anybody else
-  const fighters = racers.map((r, i) => { const p = createPlayer(r); p.x -= i * LINE_UP; p.streak = streaks[r as CharacterName] ?? 0; p.losses = losses[r as CharacterName] ?? 0; return p; });
-  const world: World = { fighters, brains: {}, platforms: newPlatforms(seed), projectiles: [], falcons: [], shut: SHOPS.map(() => 0), seed, sky, storm: newStorm(), strikes: [], hits: [], breaks: [] };
-  if (dummy) {
-    const d = createDummy();
-    world.brains[world.fighters.push(d.body) - 1] = d.brain;
-  }
+  const apart = Math.min(LINE_UP, Math.floor((START.x - 12) / Math.max(1, racers.length - 1)));
+  const fighters = racers.map((r, i) => { const p = createPlayer(r); p.x -= i * apart; p.streak = streaks[r as CharacterName] ?? 0; p.losses = losses[r as CharacterName] ?? 0; return p; });
+  const world: World = { fighters, brains: {}, platforms: newPlatforms(seed), projectiles: [], falcons: [], shut: SHOPS.map(() => 0), seed, sky, storm: newStorm(), ice: [], strikes: [], hits: [], breaks: [] };
+  racers.forEach((r, i) => { if (r === 'Jonathan') fighters.push(createBuddy(i)); });
+  if (dummy) for (const d of [createDummy(), createDummy(19, 395)]) world.brains[world.fighters.push(d.body) - 1] = d.brain;
   return world;
 }
 
 export function stepWorld(world: World, inputs: Input[]) {
-  world.fighters.forEach((p, i) => step(p, world.brains[i] ? think(world.brains[i], p) : inputs[i] ?? NO_INPUT, world.platforms.broken, onIce(world.sky, world.seed, p)));
+  world.fighters.forEach((p, i) => {
+    const input = p.follows >= 0 ? lead(world.fighters, i, world.platforms.broken) : world.brains[i] ? think(world.brains[i], p) : inputs[i] ?? NO_INPUT;
+    if (input) step(p, input, world.platforms.broken, onIce(world, p));
+  });
+  world.ice = layIce(world.ice, world.fighters, world.platforms.broken);
   Object.assign(world, resolve(world.fighters));
   const flown = stepProjectiles(world.projectiles, world.fighters, world.platforms.broken);
   world.projectiles = flown.projectiles;
@@ -61,5 +68,6 @@ export function stepWorld(world: World, inputs: Input[]) {
   const placed = world.fighters.filter((p) => p.place).length;
   for (const p of world.fighters) if (p.finished && !p.place) p.place = placed + 1;
   stepShops(world.fighters, world.shut, world.seed, world.storm.lost);
-  world.breaks = stepPlatforms(world.platforms, world.strikes, world.fighters);
+  // Sienna never breaks the way in front of Jonathan
+  world.breaks = stepPlatforms(world.platforms, world.strikes.filter((s) => world.fighters[s.by].follows < 0), world.fighters);
 }

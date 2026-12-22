@@ -8,7 +8,7 @@ import { CARD_H, CARD_W, cardAt, cardUnder, moveChoice, moveToFree } from '../sr
 test('there is one racer for each reference picture, named after the file', (t) => {
   let files: string[];
   try { files = readdirSync(new URL('../References/Character reference/', import.meta.url)); } catch { return t.skip('pictures are not in this copy'); }
-  const names = files.filter((f) => /\.(png|jpe?g)$/i.test(f)).map((f) => f.replace(/\.[^.]+$/, ''));
+  const names = files.filter((f) => /\.(png|jpe?g)$/i.test(f)).map((f) => f.replace(/\.[^.]+$/, '')).filter((n) => !n.endsWith('Buddy'));   // Sienna comes with Jonathan and cannot be chosen
   assert.deepEqual(ROSTER.filter((n) => n !== 'Dev').sort(), names.sort());   // DEV
 });
 

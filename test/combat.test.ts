@@ -148,3 +148,9 @@ test('being hit loses the charge', () => {
   for (let i = 0; i < 50; i++) stepWorld(w, [press({ punch: i > 40 && i < 43 }), press({ punch: true })]);
   assert.equal(w.fighters[1].action, 'none');
 });
+
+test('two dummies wander on their own, one ahead of the other to begin with', () => {
+  const w = createWorld(['Kai']), [, a, b] = w.fighters; assert.equal(w.fighters.length, 3); assert.ok(b.x - a.x > 50); let apart = 0;
+  for (let i = 0; i < 1200; i++) { stepWorld(w, []); if (a.facing !== b.facing) apart++; for (const d of [a, b]) assert.ok(d.x > DUMMY_AREA.from - 30 && d.x < DUMMY_AREA.to + 30); }
+  assert.ok(apart > 200);
+});

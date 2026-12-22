@@ -89,11 +89,11 @@ test('a ghost dash goes through punches, thrown things and falcons, but is the s
   assert.deepEqual(far({ ghost: GHOST.time }), far({}));
   for (const [ghost, hits] of [[0, 1], [GHOST.time, 0]]) {
     // a punch that lands while the second racer is mid-dash
-    const w = setup('Kai', 24), p = w.fighters[1]; Object.assign(p, { ghost, dash: 9, facing: -1 });
+    const w = setup('Kai', 24), p = w.fighters[1]; Object.assign(p, { ghost, dash: 9, facing: -1, dashWay: -1 });
     w.fighters[0].action = 'punch'; w.fighters[0].actionFrame = 3;
     let n = 0; for (let i = 0; i < 5; i++) { stepWorld(w, []); n += w.hits.length; } assert.equal(n, hits);
     const b = setup('Brad', 40), q = b.fighters[1]; q.ghost = ghost;
-    b.projectiles.push({ ...shout(), by: 0 }); q.dash = 8; q.facing = -1;
+    b.projectiles.push({ ...shout(), by: 0 }); q.dash = 8; q.facing = q.dashWay = -1;
     let c = 0; for (let i = 0; i < 7; i++) { stepWorld(b, []); c += b.hits.length; } assert.equal(c, hits);
     const m = setup('Mass', 60), t = m.fighters[1]; t.ghost = ghost;
     m.falcons.push({ id: 1, by: 0, slot: 0, of: 1, to: 1, age: 118, x: t.x, y: t.y }); t.dash = 9;
@@ -161,7 +161,7 @@ test('it is kept for the race, but not used as the star or the rhino', () => {
 test('a hit breaks the ice early, and dashing through as a ghost or being a rhino avoids it', () => {
   const w = thrower('Kai', 20), p = w.fighters[1]; run(w, 40, tap); assert.ok(p.frozen);
   run(w, 14, tap); assert.ok(!p.frozen && (p.stun || p.guard));
-  for (const set of [{ ghost: 500, dash: 9, facing: -1 as const }, { rhino: 200, guard: 2 }]) {
+  for (const set of [{ ghost: 500, dash: 9, facing: -1 as const, dashWay: -1 as const }, { rhino: 200, guard: 2 }]) {
     const v = thrower('Kai', 40), q = v.fighters[1]; v.projectiles.push({ id: 7, kind: 'snow', by: 0, x: 140, y: q.y - 15, dir: 1, age: 0, gone: 0, back: false, struck: [] });
     Object.assign(q, set); run(v, 8); assert.ok(!q.frozen);
   }

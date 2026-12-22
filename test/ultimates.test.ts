@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ROSTER, type CharacterName } from '../src/characters.ts';
-import { hurtBox } from '../src/combat.ts';
-import { PLATFORMS, floorAt, groundAt } from '../src/level.ts';
+import { applyHit, hurtBox } from '../src/combat.ts';
+import { GOAL_X, PLATFORMS, floorAt, groundAt } from '../src/level.ts';
 import { NO_INPUT, type Input } from '../src/physics.ts';
-import { BLEED, BUY, CONFUSED, DEBT, FALCONS, HAT, HOOPS, PEN, REEL, RHINO, SHIELD, SPIN, ULTS, falconLimit, reelAt, symbolFrom } from '../src/ultimates.ts';
+import { SLING, ULT_FRAMES, PHONE, BLEED, BUY, CONFUSED, DEBT, FALCONS, HAT, HOOPS, PEN, REEL, RHINO, SHIELD, SPIN, ULTS, falconLimit, reelAt, symbolFrom } from '../src/ultimates.ts';
 import { chance } from '../src/chance.ts';
 import { createWorld, stepWorld, type World } from '../src/world.ts';
 
@@ -26,7 +26,7 @@ test('ultimates wait 5 seconds, and characters without one do nothing', () => {
   for (const name of ROSTER) {
     const w = ult(setup(name), 1), p = w.fighters[0];
     assert.equal(p.action, ULTS[name] ? 'ult' : 'none');
-    if (!ULTS[name] || ['Deez', 'Gio', 'Jewca', 'Seb'].includes(name)) continue;   // theirs last longer, see below
+    if (!ULTS[name] || ['Deez', 'Gio', 'Jewca', 'Jonathan', 'JP', 'Kai', 'Plax', 'Seb'].includes(name)) continue;   // theirs last longer, or need someone there, see below
     assert.equal(p.ultWait, 300);
     run(w, 250, (i) => [{ ult: i % 4 < 2 }]); assert.equal(p.ults, 1);
     run(w, 60, (i) => [{ ult: i % 4 < 2 }]); assert.equal(p.ults, 2);
@@ -390,4 +390,74 @@ test('a hit knocks the pen away but not the slowness, and rhinos are immune', ()
   run(w, 12, (i) => [{ punch: i < 2 }]); assert.ok(!p.puff && p.mellow && p.haze);
   const v = setup('Gio', 16); v.fighters[1].rhino = 200; v.fighters[1].guard = 2; run(v, 40, (i) => [{ ult: i < 2 }]);
   assert.ok(!v.fighters[1].haze);
+});
+
+/** Kai with his phone out, and others standing this far in front of him. */
+const watching = (...gaps: number[]) => { const w = createWorld(['Kai', ...(['Mass', 'Seb', 'Deez'] as const).slice(0, gaps.length)], false); w.fighters.forEach((p, i) => Object.assign(p, { x: 300 + (i ? gaps[i - 1] : 0), y: groundAt(300) })); w.fighters[0].phone = PHONE.time; return w; };
+
+test('Kai watches his phone for 6 seconds: no dashing, but he runs, jumps and double jumps as usual, and the wait starts after', () => {
+  const w = createWorld(['Kai'], false), p = w.fighters[0], go = (n: number, o: object = {}) => { for (let i = 0; i < n; i++) stepWorld(w, [press(o)]); };
+  go(1, { ult: true }); go(20); assert.ok(p.phone > PHONE.time - 20);
+  go(1, { dash: true, right: true }); assert.equal(p.dash, 0); go(40, { right: true }); assert.ok(Math.abs(p.vx - 138) < 1);
+  go(1, { jump: true }); go(12, { jump: true }); assert.ok(!p.grounded); go(1); go(1, { jump: true }); assert.ok(p.vy < -200 && p.airJumps === 0);
+  go(PHONE.time - 95); assert.ok(p.phone > 0 && p.ultWait > 280); go(60); assert.equal(p.phone, 0); assert.ok(p.ultWait > 220);
+  go(1, { dash: true }); assert.ok(p.dash > 0);
+});
+
+test('anyone near the phone faces it and drifts towards it, from both sides, and nobody further off does', () => {
+  const w = watching(60, -60, PHONE.reach + 20), [k, a, b, far] = w.fighters; for (let i = 0; i < 40; i++) stepWorld(w, []);
+  assert.equal(a.facing, -1); assert.equal(b.facing, 1); assert.ok(a.x < 332 && a.x > 300 && b.x > 268 && b.x < 300, `${a.x} ${b.x}`); assert.equal(far.x, 400); assert.equal(far.stare, 0); assert.equal(k.x, 300);
+  for (let i = 0; i < 120; i++) stepWorld(w, []);
+  assert.ok(Math.abs(a.x - 300) > 8 && Math.abs(a.x - 300) < 16);   // drawn up to him, not through him
+});
+
+test('they can run or dash out of it, still looking back, and it helps them along towards him', () => {
+  const how = (gap: number, right: boolean, dash = false) => { const w = watching(gap), a = w.fighters[1], x = a.x; for (let i = 0; i < 20; i++) stepWorld(w, [NO_INPUT, press({ right, left: !right, dash: dash && i < 2 })]); return { went: a.x - x, a }; };
+  const away = how(30, true), back = how(75, false), dashed = how(20, true, true), free = (() => { const w = watching(30); w.fighters[0].phone = 0; const a = w.fighters[1]; for (let i = 0; i < 20; i++) stepWorld(w, [NO_INPUT, press({ right: true })]); return a.x - 330; })();
+  assert.ok(away.went > 8 && away.went < free - 10, `${away.went} of ${free}`); assert.equal(away.a.facing, -1); assert.ok(-back.went > free + 10, `${back.went}`); assert.ok(dashed.went > free);
+});
+
+test('the phone does nothing to anyone protected, and lets go when he puts it away or is out', () => {
+  for (const set of [{ guard: 99 }, { character: 'Deez', rhino: 99 }, { ghost: 99, dash: 9, dashWay: 1 }, { frozen: 99 }] as const) { const w = watching(50); Object.assign(w.fighters[1], set); stepWorld(w, []); assert.equal(w.fighters[1].stare, 0, JSON.stringify(set)); }
+  for (const set of [{ phone: 1 }, { gone: 30 }]) { const w = watching(50), a = w.fighters[1]; stepWorld(w, []); assert.equal(a.stare, -1); Object.assign(w.fighters[0], set); stepWorld(w, []); assert.equal(a.stare, 0); const { x } = a; stepWorld(w, []); assert.equal(a.x, x); }
+});
+
+/** JP at from, and others this far ahead of him. He uses it at once. */
+const slung = (gaps: number[], from = 300, set: (w: World) => void = () => {}) => {
+  const w = createWorld(['JP', ...(['Mass', 'Seb', 'Kai', 'Dan'] as const).slice(0, gaps.length)], false);
+  w.fighters.forEach((p, i) => { const x = from + (i ? gaps[i - 1] : 0); Object.assign(p, { x, y: groundAt(x) }); }); set(w);
+  for (let i = 0; i < ULT_FRAMES.sling.over + SLING.haul + 2; i++) stepWorld(w, [press({ ult: i < 2 })]);
+  return w;
+};
+
+test('JP grabs the next two ahead, pulls them back and lands between them', () => {
+  for (const [a, b] of [[60, 200], [120, 170], [200, 230], [30, 90]]) {
+    const w = slung([a, b, 235, -40]), [p, one, two, third, behind] = w.fighters, note = `${a} ${b}: ${[p, one, two].map((f) => Math.round(f.x - 300))}`;
+    assert.ok(one.x < p.x && p.x < two.x, note); assert.ok(p.x > 305 && p.ultWait > 230, note);
+    for (const [f, was] of [[one, a], [two, b]] as const) assert.ok(f.x < 300 + was && f.x >= 300 + was - SLING.back - 40, note);
+    assert.equal(third.x, 535); assert.equal(behind.x, 260); assert.ok(one.stun && two.stun && !p.stun && !p.haul && !p.grab.length);
+  }
+});
+
+test('with one ahead he lands just past them, and with nobody he barely waits', () => {
+  const w = slung([150]), [p, one] = w.fighters; assert.ok(p.x > one.x && p.x - one.x < 30 && one.x < 450 && p.x > 330, `${p.x} ${one.x}`);
+  for (const gaps of [[], [-50], [SLING.reach + 40]]) { const v = slung(gaps), [q] = v.fighters; assert.ok(!q.haul && Math.abs(q.x - 300) < 1 && q.ultWait < SLING.miss); if (gaps.length) assert.equal(v.fighters[1].x, 300 + gaps[0]); }
+});
+
+test('he reaches past anyone protected, and a hit makes him let go', () => {
+  const w = slung([60, 120, 180], 300, (v) => { v.fighters[1].guard = 500; }); assert.equal(w.fighters[1].x, 360); assert.ok(w.fighters[2].x < 420 && w.fighters[3].x < 480);
+  const v = createWorld(['JP', 'Mass', 'Seb'], false); v.fighters.forEach((p, i) => Object.assign(p, { x: 300 + i * 70, y: groundAt(300) }));
+  for (let i = 0; i < 12; i++) stepWorld(v, [press({ ult: i < 2 })]); assert.equal(v.fighters[0].grab.length, 2);
+  applyHit(v.fighters[0], 'punch', 1, -1); for (let i = 0; i < 40; i++) stepWorld(v, []); assert.ok(!v.fighters[0].grab.length && v.fighters[1].x === 370);
+});
+
+test('the slingshot never drops anyone in a pit or in a wall, anywhere on the road', () => {
+  let n = 0;
+  for (let from = 80; from < GOAL_X - 300; from += 23) for (const [a, b] of [[40, 90], [110, 210], [180, 235]]) {
+    if ([0, a, b].some((g) => [-12, 0, 12].some((d) => floorAt(from + g + d) === Infinity || floorAt(from + g + d) !== floorAt(from + g)))) continue;
+    const w = slung([a, b], from), was = [from, from + a, from + b]; n++;
+    for (let i = 0; i < 60; i++) stepWorld(w, []);
+    w.fighters.forEach((p, i) => { assert.ok(!p.gone && !p.dropping && p.grounded, `${was} racer ${i} at ${p.x} ${p.y}`); assert.ok(i ? p.x <= was[i] + 1 : p.x >= was[0] - 1, `${was} racer ${i} at ${p.x}`); });
+  }
+  assert.ok(n > 300, `${n}`);
 });
