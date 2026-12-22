@@ -13,7 +13,7 @@ The road runs through six places:
 3. **Beaverton**, home of two restaurants, Pirates and Crusties. Mind the two villagers who couldn't wait
 4. **Pinewood Trail**, through the pines
 5. **Frozen Falls**, all ice and crystals. Look for the M&M statue after the lake
-6. **Lantern Hill**, up to Mass's cottage
+6. **Lantern Hill**: through the gate, past the lantern maker's, the old lantern tree and the beacon, up to Mass's cottage. You can also cross most of it from one giant hanging lantern to the next
 
 ## Rules
 
@@ -37,7 +37,7 @@ Every race has one time of day and one kind of weather, the same for everyone. D
 
 - **Snow:** sheets of ice lie on parts of the road. You take longer to get going, turn and stop on them.
 - **Rain:** wet, but harmless.
-- **Muttley:** a pirate dog who only comes out when it rains, thunderstorms included. There are 1 to 3 of him along the road, sitting, lying about or fast asleep. He is just happy to see you. After a rainy race he is also asleep outside Mass's cottage, until the winner wakes him. In any other weather he is nowhere to be found.
+- **Muttley:** a pirate dog who only comes out when it rains, thunderstorms included. There are 1 to 3 of him along the road, sitting, lying about or fast asleep. He is just happy to see you. After a rainy race he is also asleep outside Mass's cottage, until the winner wakes him. In a thunderstorm he can be struck too: every time lightning strikes, there is a 10% chance of an extra bolt just for him. It doesn't hurt you, but he sits there singed and sad for the rest of the race. It can't happen to the same Muttley twice. In any other weather he is nowhere to be found.
 - **Thunderstorm:** lightning strikes every few seconds. Sparks and a **!** show where it is about to land, unless it is far away and harmless.
   - **It can hit a racer,** who is stunned for over a second, along with anyone right beside them. Ghost dashing, being a rhino or anything else that protects you works.
   - **It can hit a tree or something wooden,** which burns for 6 seconds. The flames at the bottom are the dangerous part, and low enough to jump. Run into them and you get burnt: thrown back, covered in soot and stunned for over a second.
@@ -79,11 +79,11 @@ After a sale the shop **closes for 4 seconds**, for everyone. The shutter comes 
 
 | Power-up | Sign | What it does | Lasts |
 | --- | --- | --- | --- |
-| **Jump boost** | Green arrow pointing up | You jump higher and run a little faster. It helps less while a speed ultimate is going, and helps you a bit when you are slowed | 10 seconds |
+| **Movement Boost** | Green arrow pointing up | You jump about a fifth higher and run a fifth faster. It helps less while a speed ultimate is going, and helps you a bit when you are slowed | 10 seconds |
 | **Ghost dash** | Little ghost | You turn ghostly in the middle of every dash, and punches, thrown things and ultimates go straight through you. Pits still get you | 15 seconds |
 | **Snowballs** | Snowflake, on a shop made of ice | Tap punch to throw one, every 3 seconds. It freezes the first person it hits for 3 seconds, even in the air, then they drop. In between you punch as normal. LeBron and the rhino can't throw them, but get them back afterwards | The whole race |
 
-Jump boost shops are in Cottage Row and Beaverton. The snowball shop is in Market Square, next to the frozen fountain. The ghost dash shop is on Pinewood Trail.
+Movement Boost shops are in Cottage Row and Beaverton. The snowball shop is in Market Square, next to the frozen fountain. The ghost dash shop is on Pinewood Trail.
 
 Being hit while frozen breaks the ice early, and nobody can be frozen again for a second after they thaw.
 

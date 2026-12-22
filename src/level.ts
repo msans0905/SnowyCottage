@@ -79,8 +79,7 @@ export const HOUSES: Building[] = [
   { x: 2370, kind: 'shop' }, { x: 2520, kind: 'townhouse' }, { x: 2740, kind: 'cottage', flip: true },
   { x: 3050, kind: 'jumpShop', flip: true }, { x: 3200, kind: 'pirates' }, { x: 3378, kind: 'crusties' },
   { x: 4725, kind: 'cabin' }, { x: 5285, kind: 'ghostShop', flip: true },
-  { x: 7020, kind: 'stoneCottage' }, { x: 7200, kind: 'cottage', flip: true }, { x: 7384, kind: 'gardenCottage' },
-  { x: 7584, kind: 'cottage' },
+  { x: 7196, kind: 'lanternMaker' },
 ];
 
 /** Where racers stand to buy: the road in front of a counter, or a balcony. */
@@ -103,7 +102,7 @@ export const spotOf = (seed: number, shop: number) => SHOPS[shop].spots[shopLook
 
 export type PropKind =
   | 'barrel' | 'lamp' | 'bush' | 'shrub' | 'bare' | 'pine' | 'pineTall' | 'well' | 'fence' | 'snowman'
-  | 'fountain' | 'bigTree' | 'tower' | 'icefall' | 'crystal' | 'rock' | 'woodpile' | 'sign' | 'beaverton' | 'beaver' | 'massCottage' | 'finish' | 'statue' | 'squatRed' | 'squatBlue' | 'stallRed' | 'stallGreen' | 'stallBlue';
+  | 'fountain' | 'bigTree' | 'tower' | 'icefall' | 'crystal' | 'rock' | 'woodpile' | 'sign' | 'beaverton' | 'beaver' | 'massCottage' | 'finish' | 'statue' | 'lanternGate' | 'lanternTree' | 'beacon' | 'snowLight' | 'rack' | 'squatRed' | 'squatBlue' | 'stallRed' | 'stallGreen' | 'stallBlue';
 
 /** x is the centre of the prop. */
 export const PROPS: [PropKind, number][] = [
@@ -113,8 +112,8 @@ export const PROPS: [PropKind, number][] = [
   ['stallRed', 1606], ['fountain', 1690], ['lamp', 1582], ['lamp', 1756],
   ['stallGreen', 1950], ['stallBlue', 2026], ['lamp', 1990], ['bigTree', 2262], ['tower', 2325], ['barrel', 1644],
   ['lamp', 2492], ['stallRed', 2660], ['barrel', 2700], ['stallGreen', 2876],
-  ['beaverton', 2976], ['lamp', 3186], ['pineTall', 3350], ['barrel', 3318], ['squatRed', 3472], ['squatBlue', 3500],
-  ['pine', 3534], ['beaver', 3562], ['pine', 4005], ['woodpile', 4045], ['lamp', 4086],
+  ['beaverton', 2976], ['lamp', 3186], ['pineTall', 3350], ['barrel', 3318], ['shrub', 3504],
+  ['pine', 3534], ['beaver', 3562], ['pine', 4024], ['squatRed', 3998], ['squatBlue', 4050], ['lamp', 4086],
   ['sign', 4120],
   ['pine', 4155], ['pineTall', 4200], ['bush', 4240], ['pine', 4285], ['pineTall', 4340], ['woodpile', 4390], ['pine', 4422],
   ['pineTall', 4458], ['snowman', 4924], ['woodpile', 4876],
@@ -122,12 +121,13 @@ export const PROPS: [PropKind, number][] = [
   ['icefall', 5690], ['crystal', 5640], ['rock', 5745], ['pine', 5790], ['icefall', 5850], ['crystal', 5905],
   ['crystal', 6150], ['pine', 6180], ['icefall', 6220], ['rock', 6265], ['crystal', 6304],
   ['icefall', 6820], ['crystal', 6780], ['statue', 6874], ['bare', 6916], ['lamp', 6942],
-  ['lamp', 7172], ['lamp', 7352], ['lamp', 7542], ['lamp', 7740], ['shrub', 7370],
+  ['lanternGate', 7074], ['snowLight', 7134], ['rack', 7336], ['snowLight', 7378], ['lanternTree', 7455], ['snowLight', 7404], ['snowLight', 7508], ['snowLight', 7534],
+  ['pine', 7582], ['beacon', 7650], ['snowman', 7708], ['lamp', 7740],
   ['bigTree', 7890], ['lamp', 7790], ['lamp', 7980], ['barrel', 8060], ['fence', 8020],
   ['massCottage', COTTAGE.x], ['finish', GOAL_X], ['pine', 8205], ['pineTall', 8232], ['pineTall', 8300], ['pine', 8392], ['pineTall', 8438], ['pineTall', 8494], ['pine', 8525],
 ];
 
-export type PlatformKind = 'roof' | 'plank' | 'awning' | 'ledge' | 'bridge' | 'crates' | 'pillar' | 'balcony';
+export type PlatformKind = 'roof' | 'plank' | 'awning' | 'ledge' | 'bridge' | 'crates' | 'pillar' | 'balcony' | 'lantern';
 
 /** One-way: jump up through it, land on top, hold down to drop. */
 export interface Platform {
@@ -166,10 +166,11 @@ export const PLATFORMS: Platform[] = [
   p('ledge', 6140, 64, 50), p('ledge', 6240, 40, 44),
   p('ledge', 6420, 34, 40), p('ledge', 6512, 14, 34), p('pillar', 6600, 38, 30), p('ledge', 6684, 12, 28),
   p('ledge', 6470, 72, 34), p('ledge', 6556, 96, 32), p('ledge', 6640, 90, 34), p('ledge', 6790, 52, 60),
-  // Lantern Hill: from roof to roof
-  p('crates', 7150, 18, 28), p('crates', 7330, 18, 28), p('crates', 7518, 18, 28),
-  p('plank', 7144, 84, 34), p('plank', 7328, 84, 34), p('plank', 7514, 84, 34),
-  p('plank', 7760, 56, 48), p('plank', 7884, 92, 40), p('plank', 7944, 50, 60),
+  // Lantern Hill: from lantern to lantern, over the maker's roof, up through the lantern tree and round the beacon
+  p('crates', 7150, 18, 28), p('lantern', 7124, 62, 36), p('lantern', 7163, 90, 32), p('lantern', 7314, 60, 36),
+  p('balcony', 7392, 54, 42), p('balcony', 7470, 92, 46), p('balcony', 7420, 132, 40), p('lantern', 7526, 100, 36),
+  p('balcony', 7588, 44, 38), p('balcony', 7674, 80, 40), p('balcony', 7618, 107, 64), p('lantern', 7718, 96, 36),
+  p('plank', 7760, 56, 48), p('lantern', 7832, 74, 36), p('lantern', 7920, 90, 36), p('plank', 7944, 50, 60),
   // Things already in the scenery that you can stand on
   ...PROPS.filter(([k]) => k.startsWith('stall')).map(([, x]) => p('awning', x - STALL_W / 2, STALL_UP, STALL_W)),
   // Every way each shop can look, with its steps and roof
@@ -186,3 +187,16 @@ export const PLATFORMS: Platform[] = [
     return { kind: 'roof', x: h.x + r.x, w: r.w, y: groundAt(h.x + spec.half) - r.up };
   }),
 ];
+
+/** Ropes over Lantern Hill, from point to point, that its lanterns hang on. sag is how far the middle drops. */
+export const ROPES = [
+  { x: 7122, y: 38, to: 7238, down: -4, sag: 10 }, { x: 7288, y: -4, to: 7400, down: -30, sag: 16 }, { x: 7512, y: -34, to: 7634, down: -48, sag: 10 },
+  { x: 7666, y: -48, to: 7890, down: -66, sag: 16 }, { x: 7890, y: -66, to: 8070, down: -34, sag: 12 },
+];
+/** How high the rope over x is, or nothing where there is none. */
+export function ropeAt(x: number) {
+  const r = ROPES.find((o) => x >= o.x && x <= o.to);
+  if (!r) return undefined;
+  const u = (x - r.x) / (r.to - r.x);
+  return r.y + (r.down - r.y) * u + 4 * r.sag * u * (1 - u);
+}

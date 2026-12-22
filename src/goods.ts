@@ -1,17 +1,17 @@
 // What the shops sell, as data. All times are in frames, 60 to a second.
 
 export type Good = 'jump' | 'ghost' | 'snow' | 'police';
-export const GOODS: Record<Good, { name: string }> = { jump: { name: 'Jump boost' }, ghost: { name: 'Ghost dash' }, snow: { name: 'Snowballs' }, police: { name: 'Zyn Bandits' } };
+export const GOODS: Record<Good, { name: string }> = { jump: { name: 'Movement Boost' }, ghost: { name: 'Ghost dash' }, snow: { name: 'Snowballs' }, police: { name: 'Zyn Bandits' } };
 
 /** Standing still on the balcony for this long buys. Each shop serves each racer once a race. */
 export const SERVE = 30;
 /** After a sale a shop is shut for this long, for everyone. Whoever is waiting when it opens is served together. */
 export const SHUT = 240;
 /**
- * Higher jumps and a little speed. Both shrink while an ultimate is already making the racer fast,
+ * The Movement Boost: jumps go about a fifth higher (jump is the push off the ground), and running is a fifth faster to match. Both shrink while an ultimate is already making the racer fast,
  * so the two together are not too much. Being slowed still counts in full: the boost only takes the edge off.
  */
-export const BOOST = { time: 600, pace: 1.15, jump: 1.1, stacked: 1.06 };
+export const BOOST = { time: 600, pace: 1.2, jump: 1.1, stacked: 1.06 };
 /** For this long nothing can touch a racer in the middle of a dash. The dash itself is the usual one. */
 export const GHOST = { time: 900 };
 /**

@@ -18,8 +18,8 @@ export interface BuildingSpec {
   seed: number;
   /** A shop: open at the front, and dressed as what it sells. */
   sells?: Good;
-  /** A restaurant: its name on the front, and dressed to match. */
-  eatery?: 'Pirates' | 'Crusties';
+  /** Its name on the front, and dressed to match: two restaurants and the lantern maker's. */
+  named?: 'Pirates' | 'Crusties' | 'Lanterns';
   /** Shops: how far the counter is above the road. */
   counter?: number;
 }
@@ -45,8 +45,9 @@ export const BUILDINGS = {
   ghostShop: shopSpec('ghost', 1),
   snowShop: shopSpec('snow', 1),
   cabin: { half: 38, side: 60, wall: 44, roof: 58, front: 'log', door: 'red', seed: 71 },
-  pirates: { half: 39, side: 54, wall: 58, roof: 60, front: 'log', door: 'red', seed: 113, eatery: 'Pirates' },
-  crusties: { half: 38, side: 40, wall: 58, roof: 60, front: 'plaster', door: 'green', seed: 127, eatery: 'Crusties' },
+  pirates: { half: 39, side: 54, wall: 58, roof: 60, front: 'log', door: 'red', seed: 113, named: 'Pirates' },
+  crusties: { half: 38, side: 40, wall: 58, roof: 60, front: 'plaster', door: 'green', seed: 127, named: 'Crusties' },
+  lanternMaker: { half: 38, side: 58, wall: 58, roof: 64, front: 'plaster', door: 'blue', seed: 131, named: 'Lanterns' },
 } satisfies Record<string, BuildingSpec>;
 
 export type BuildingName = keyof typeof BUILDINGS;

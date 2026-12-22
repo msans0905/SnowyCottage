@@ -72,7 +72,7 @@ test('it takes half a second of standing still, and each shop serves a racer onc
   const v = on(0); run(v, 80, (i) => [{ left: i % 20 < 10, right: i % 20 >= 10 }]); assert.ok(!v.fighters[0].boost);
 });
 
-test('the jump boost jumps higher and runs a little faster, less on top of an ultimate, and still helps the slowed', () => {
+test('the Movement Boost jumps higher and runs faster by about as much, less on top of an ultimate, and still helps the slowed', () => {
   const go = (name: CharacterName, set: object) => { const w = setup(name), p = w.fighters[0]; Object.assign(p, set); const { x } = p; run(w, 90, () => [{ right: true }]); return p.x - x; };
   const top = (set: object) => { const w = setup(), p = w.fighters[0]; Object.assign(p, set); const { y } = p; let t = y; run(w, 24, () => { t = Math.min(t, p.y); return [{ jump: true }]; }); return y - t; };
   const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.03, `${a} not ${b}`);
@@ -80,7 +80,7 @@ test('the jump boost jumps higher and runs a little faster, less on top of an ul
   near(go('Deez', { boost: 600, rhino: 300 }) / go('Deez', { rhino: 300 }), BOOST.stacked);
   const slowed = go('Kai', { mellow: 300 }), helped = go('Kai', { mellow: 300, boost: 600 });
   near(helped / slowed, BOOST.pace); assert.ok(helped < go('Kai', {}) * 0.6);
-  assert.ok(top({ boost: 600 }) > top({}) * 1.15);
+  const higher = top({ boost: 600 }) / top({}); assert.ok(higher > 1.15 && Math.abs(higher - BOOST.pace) < 0.05, `${higher}`);
 });
 
 test('a ghost dash goes through punches, thrown things and falcons, but is the same dash', () => {

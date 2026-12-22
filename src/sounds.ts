@@ -1,5 +1,5 @@
 import { AWAY } from './buddy.ts';
-import { HELLO, dogsOf } from './dog.ts';
+import { HELLO, dogsNow } from './dog.ts';
 import { LIGHTNING } from './weather.ts';
 import { BANDITS } from './goods.ts';
 import { SHOPS } from './level.ts';
@@ -32,9 +32,9 @@ export const SOUNDS = [
   'ultimates/plax-skates/lace-up', 'ultimates/plax-skates/glide', 'ultimates/plax-skates/scrape', 'ultimates/plax-skates/take-off',
   'ultimates/kai-phone/open', 'ultimates/kai-phone/swipe', 'ultimates/kai-phone/caught', 'ultimates/kai-phone/close',
   'ultimates/gio-pen/inhale', 'ultimates/gio-pen/boost', 'ultimates/gio-pen/passed', 'ultimates/gio-pen/puff', 'ultimates/gio-pen/cough', 'ultimates/gio-pen/haze', 'ultimates/gio-pen/clear',
-  'shops/browse', 'shops/pew', 'shops/jump-boost', 'shops/ghost-dash', 'shops/ghosting', 'shops/worn-off', 'shops/snowballs', 'shops/throw', 'shops/splat', 'shops/frozen', 'shops/thaw', 'shops/busted', 'shops/whistle', 'shops/pat', 'shops/move-along', 'shops/shut', 'shops/open',
+  'shops/browse', 'shops/pew', 'shops/movement-boost', 'shops/ghost-dash', 'shops/ghosting', 'shops/worn-off', 'shops/snowballs', 'shops/throw', 'shops/splat', 'shops/frozen', 'shops/thaw', 'shops/busted', 'shops/whistle', 'shops/pat', 'shops/move-along', 'shops/shut', 'shops/open',
   'platforms/crack', 'platforms/break', 'platforms/grow-back',
-  'weather/rain', 'weather/wind', 'weather/crackle', 'weather/thunder', 'weather/far-thunder', 'weather/struck', 'weather/ignite', 'weather/burnt', 'weather/rolling-1', 'weather/rolling-2', 'weather/rolling-3', 'weather/keeper-gone',
+  'weather/rain', 'weather/wind', 'weather/crackle', 'weather/thunder', 'weather/far-thunder', 'weather/struck', 'weather/ignite', 'weather/burnt', 'weather/rolling-1', 'weather/rolling-2', 'weather/rolling-3', 'weather/keeper-gone', 'weather/whimper',
   'race/woof',
   'race/countdown', 'race/go', 'race/over', 'race/win', 'race/finish', 'race/tally', 'race/streak', 'race/plop', 'race/door',
   'menu/move', 'menu/ready', 'menu/start',
@@ -92,14 +92,15 @@ export class Listener {
       this.birds.set(f.id, f.age);
     }
     for (const id of this.birds.keys()) if (!world.falcons.some((f) => f.id === id)) this.birds.delete(id);
-    // Muttley says hello once, to whoever this device follows
-    for (const d of dogsOf(world.sky, world.seed)) if (d.pose !== 'sleep' && !this.met.has(d.x) && Math.abs(mine - d.x) < HELLO && !world.fighters[me].gone) { this.met.add(d.x); say('race/woof', d.x); }
+    // Muttley says hello once, to whoever this device follows. Once struck he only whimpers
+    for (const d of dogsNow(world)) if (d.pose !== 'sleep' && !this.met.has(d.x) && Math.abs(mine - d.x) < HELLO && !world.fighters[me].gone) { this.met.add(d.x); say(d.sad ? 'weather/whimper' : 'race/woof', d.x); }
     // Thunder carries, so everyone hears it, softer for a strike far off
     for (const b of world.storm.bolts) {
       const age = this.bolts.get(b.id) ?? 0, lands = age < LIGHTNING.warn && b.age >= LIGHTNING.warn;
       if (!age && b.kind !== 'far' && b.age < LIGHTNING.warn) say('weather/crackle', b.x, b.id);
       if (lands) say(b.kind === 'far' || Math.abs(b.x - mine) > 420 ? 'weather/far-thunder' : 'weather/thunder', mine, b.id);
       if (lands && b.kind === 'wood') say('weather/ignite', b.x, b.id);
+      if (lands && b.kind === 'dog') { this.met.add(b.x); say('weather/whimper', b.x, b.id); }
       if (lands && b.kind === 'keeper') say('weather/keeper-gone', mine, b.id);
       this.bolts.set(b.id, b.age);
     }
@@ -184,7 +185,7 @@ export class Listener {
 
     // Shopping
     if (own && p.browse === 1 && !v.browse) say('shops/browse');
-    if (p.served.length > v.served.length) say(p.raid > v.raid ? 'shops/busted' : p.boost > v.boost ? 'shops/jump-boost' : p.snow && !v.snow ? 'shops/snowballs' : 'shops/ghost-dash');
+    if (p.served.length > v.served.length) say(p.raid > v.raid ? 'shops/busted' : p.boost > v.boost ? 'shops/movement-boost' : p.snow && !v.snow ? 'shops/snowballs' : 'shops/ghost-dash');
     if (p.denied.length > v.denied.length || (p.evict && !v.evict)) say('shops/pew');
     if (p.search && !v.search) say('shops/whistle');
     // in time with the hands: every 12 frames once the officer is there

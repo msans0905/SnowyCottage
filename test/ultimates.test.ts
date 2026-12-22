@@ -406,7 +406,7 @@ test('Kai watches his phone for 6 seconds: no dashing, but he runs, jumps and do
 
 test('anyone near the phone faces it and drifts towards it, from both sides, and nobody further off does', () => {
   const w = watching(60, -60, PHONE.reach + 20), [k, a, b, far] = w.fighters; for (let i = 0; i < 40; i++) stepWorld(w, []);
-  assert.equal(a.facing, -1); assert.equal(b.facing, 1); assert.ok(a.x < 332 && a.x > 300 && b.x > 268 && b.x < 300, `${a.x} ${b.x}`); assert.equal(far.x, 400); assert.equal(far.stare, 0); assert.equal(k.x, 300);
+  assert.equal(a.facing, -1); assert.equal(b.facing, 1); assert.ok(a.x < 332 && a.x > 300 && b.x > 268 && b.x < 300, `${a.x} ${b.x}`); assert.equal(far.x, 300 + PHONE.reach + 20); assert.equal(far.stare, 0); assert.equal(k.x, 300);
   for (let i = 0; i < 120; i++) stepWorld(w, []);
   assert.ok(Math.abs(a.x - 300) > 8 && Math.abs(a.x - 300) < 16);   // drawn up to him, not through him
 });

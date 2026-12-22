@@ -1,10 +1,10 @@
 import { announcement, ANNOUNCED, type Finale } from './finale.ts';
-import { COTTAGE_DOG, HELLO, dogWeather, dogsOf, type Dog } from './dog.ts';
+import { COTTAGE_DOG, HELLO, dogWeather, dogsNow, type Dog } from './dog.ts';
 import { paintDog } from './art/dog.ts';
 import { FRONT_TOP, cottageFront } from './art/cottage.ts';
 import { onFire, stinks, type Tally } from './tally.ts';
 import { BUILDINGS, SHOP_LOOKS, shopSpec, type BuildingName } from './buildings.ts';
-import { START, COTTAGE, GOAL_X, HOUSES, LEVEL_WIDTH, PLATFORMS, PROPS, SHOPS, ZONES, floorAt, shopLook, spotOf, groundAt, pitAt, segmentAt, zoneIndexAt } from './level.ts';
+import { START, COTTAGE, GOAL_X, HOUSES, LEVEL_WIDTH, PLATFORMS, PROPS, ROPES, SHOPS, ZONES, ropeAt, floorAt, shopLook, spotOf, groundAt, pitAt, segmentAt, zoneIndexAt } from './level.ts';
 import { FLOOR, followY, restingY } from './camera.ts';
 import { beside, newAgent, runOff } from './patrol.ts';
 import { ROSTER, SKINS, lookOf, type CharacterName, type Outfit } from './characters.ts';
@@ -31,6 +31,7 @@ import { textWidth, drawText } from './art/font.ts';
 import { OUTLINE, SNOW, puff } from './art/materials.ts';
 import { phoneAt, FIST, FRAMES, PLAYER_FOOT, PLAYER_H, PLAYER_W, STAR, playerArt, type Pose } from './art/player.ts';
 import { CARD_OX, CARD_OY, paintCards } from './art/portraits.ts';
+import { BEACON_LIGHT, littleLanterns, skyLantern } from './art/lanterns.ts';
 import { PROP_ART, crack, icefall, pine, platformArt, smokeDabs, tower } from './art/props.ts';
 import { pick, Surface, clamp, hash, lerp, mix, noise } from './art/surface.ts';
 import { CHUNK, GROUND_TOP, gentleGround, hills, mountains, paintGround } from './art/terrain.ts';
@@ -65,7 +66,6 @@ function lightPool(r: number, g: number, b: number) {
 /** Lines of bulbs strung between two points: x, x, height above the ground. */
 const STRINGS: [number, number, number][] = [
   [1582, 1756, 58], [1756, 1990, 66], [1990, 2212, 60], [2360, 2492, 60], [2492, 2660, 58],
-  [7740, 7790, 58], [7790, 7980, 62], [7980, 8080, 60],
 ];
 const BULBS = ['#ffd257', '#ff7a5c', '#8fe0ff', '#ffe9b0'];
 
@@ -141,7 +141,7 @@ export class Scene {
   private leaving: { o: Player; age: number }[] = [];
   private broken: readonly number[] = [];
   private behind: Placed[] = [];
-  private planks: { img: HTMLCanvasElement; cracked: HTMLCanvasElement[]; x: number; y: number }[] = [];
+  private planks: { img: HTMLCanvasElement; glow?: HTMLCanvasElement; cracked: HTMLCanvasElement[]; x: number; y: number }[] = [];
   private front: { img: HTMLCanvasElement; x: number }[] = [];
   private smoke = smokeDabs();
   private warm = lightPool(255, 176, 84);
@@ -181,6 +181,8 @@ export class Scene {
   private frozen: HTMLCanvasElement[] = [];
   private ice: { seed: number; sheets: { img: HTMLCanvasElement; x: number; y: number }[] } = { seed: -1, sheets: [] };
   /** Frames since each platform was last knocked. */
+  private little = littleLanterns();
+  private aloft = [0, 1, 1, 3].map(skyLantern);
   private knocks = new Map<number, { age: number; hard: boolean }>();
   /** The fighters in the frame being drawn. */
   private shown: Player[] = [];
@@ -198,7 +200,7 @@ export class Scene {
     for (const [kind, x] of PROPS) {
       const p = { s: PROP_ART[kind](x), x, y: groundAt(x) - 2, cool: kind === 'crystal' };
       // tall scenery stands behind the houses, small things in front
-      if (/pine|bare|icefall|tower|bigTree/.test(kind)) this.solid.unshift(p); else this.solid.push(p);
+      if (/pine|bare|icefall|tower|bigTree|lanternGate|lanternTree|beacon/.test(kind)) this.solid.unshift(p); else this.solid.push(p);
     }
     const at = this.solid.findIndex((p) => p.s.img.height < 100);
     const looks = (good: Good) => Array.from({ length: SHOP_LOOKS }, (_, n) => paintBuilding(shopSpec(good, n)));
@@ -216,7 +218,7 @@ export class Scene {
 
     for (const f of PLATFORMS) {
       const a = platformArt(f.kind, f.w, f.x, groundAt(f.x + f.w / 2) - f.y + ((f.kind === 'ledge' || f.kind === 'pillar') && pitAt(f.x + f.w / 2) ? 110 : 0));
-      this.planks.push({ img: a.img, cracked: breakable(f) ? [1, 2].map((n) => crack(a.img, n, f.x)) : [], x: f.x - a.ox, y: f.y - a.top });
+      this.planks.push({ img: a.img, glow: a.glow, cracked: breakable(f) ? [1, 2].map((n) => crack(a.img, n, f.x)) : [], x: f.x - a.ox, y: f.y - a.top });
     }
 
     // The street behind: x is the world position at which each piece is centred on screen.
@@ -316,7 +318,9 @@ export class Scene {
     });
     this.mine = fighters[this.me];
     this.watchStorm(storm.bolts, storm.fires);
-    for (const d of dogsOf(sky, seed)) if (d.pose !== 'sleep' && !this.woofs.has(d.x) && Math.abs(fighters[this.me].x - d.x) < HELLO && !fighters[this.me].gone) this.woofs.set(d.x, this.tick);
+    for (const d of dogsNow({ sky, seed, storm })) if (d.sad) {
+      if (this.tick % 50 === 0) this.puff(d.x + (Math.random() - 0.5) * 18, groundAt(d.x) - 34, (Math.random() - 0.5) * 0.4, 1);   // still smoking a little
+    } else if (d.pose !== 'sleep' && !this.woofs.has(d.x) && Math.abs(fighters[this.me].x - d.x) < HELLO && !fighters[this.me].gone) this.woofs.set(d.x, this.tick);
     if (this.tick % 4 === 0) for (const f of fighters) if (!f.skates && Math.abs(f.vx) > 50 && onIce({ sky, seed, ice }, f)) this.dust.push({ x: f.x - Math.sign(f.vx) * 6, y: f.y - 1, vx: -Math.sign(f.vx) * 0.6, vy: -0.9, life: 14, c: '#dff6ff' });
     this.leaving = this.leaving.filter((l) => {
       const { o } = l, stays = runOff(o, broken, strikes, storm.fires);
@@ -559,6 +563,8 @@ export class Scene {
     work.fillStyle = css(SNOW[3]); work.fillRect(0, hy + 40, w, h);
     haze(0.42 + dark * 0.25);
 
+    if (world.sky.weather === 'clear' || world.sky.weather === 'snow') this.paintSkyLanterns(out, mid, dark);
+
     // The street behind
     const sy = baseline(0.5, 12), so = offset(0.5);
     const seen = this.behind.map((b) => ({ b, x: Math.round(so + b.x * 0.5) - (b.s.img.width >> 1) })).filter(({ b, x }) => x < w && x > -b.s.img.width);
@@ -576,8 +582,8 @@ export class Scene {
     const dogs = this.dogs(world, hud), sitting: typeof inView = [];
     for (const d of dogs) {
       // he watches whoever this screen follows, pants, wags and blinks
-      const { pose } = d, side = this.dogArt[pose][pose !== 'sleep' && fighters[this.me].x < d.x ? 'left' : 'right'], at = t + Math.round(d.x);
-      const s = side[pose === 'sit' && at % 190 < 7 ? 2 : pose === 'sleep' ? (at % 110 < 55 ? 0 : 1) : (at >> 3) & 1], x = Math.round(d.x) - s.ox - cx;
+      const { pose } = d, side = this.dogArt[d.sad ? (pose === 'sit' ? 'sadSit' : 'sadLie') : pose][pose !== 'sleep' && fighters[this.me].x < d.x ? 'left' : 'right'], at = t + Math.round(d.x);
+      const s = side[d.sad ? (at % 160 < 100 ? 0 : 1) : pose === 'sit' && at % 190 < 7 ? 2 : pose === 'sleep' ? (at % 110 < 55 ? 0 : 1) : (at >> 3) & 1], x = Math.round(d.x) - s.ox - cx;
       if (x < w && x > -s.img.width) sitting.push({ s, cool: false, x, y: Math.round(groundAt(d.x)) - s.oy - cy });
     }
     inView.push(...sitting);
@@ -609,18 +615,23 @@ export class Scene {
 
     // Lamps, windows and bulbs
     for (const o of inView) if (o.s.glow) work.drawImage(o.s.glow, o.x, o.y);
-    work.globalCompositeOperation = 'destination-out';   // a window behind the dog does not shine through him
+    work.globalCompositeOperation = 'destination-out';   // a window behind the dog, or behind a platform, does not shine through
     for (const o of sitting) work.drawImage(o.s.img, o.x, o.y);
+    this.planks.forEach((b, i) => { if (!world.platforms.broken[i] && b.x - cx < w && b.x + b.img.width > cx) work.drawImage(b.img, b.x - cx, b.y - cy); });
     work.globalCompositeOperation = 'source-over';
+    this.planks.forEach((b, i) => { if (b.glow && b.x - cx < w && b.x + b.img.width > cx) { const k = this.knocks.get(i); work.drawImage(b.glow, b.x - cx, b.y - cy + (k ? (k.hard ? DIP[k.age] : Math.sign(DIP[k.age])) : 0)); } });
     out.globalAlpha = clamp(mood.lamps * 1.1); out.drawImage(wc, 0, 0); out.globalAlpha = 1;
     work.clearRect(0, 0, w, h);
     this.paintStrings(out, cx, cy, mood.lamps);
+    this.paintRopes(out, cx, cy, mood);
     out.globalCompositeOperation = 'lighter';
     for (const o of inView) for (const l of o.s.lights) {
       const flicker = 1 + noise(t / 13, o.x + cx + l.x, 70) * 0.12, r = l.r * flicker;
       out.globalAlpha = mood.lamps * 0.62;
       out.drawImage(o.cool ? this.cold : this.warm, Math.round(o.x + o.s.ox + l.x - r), Math.round(o.y + o.s.oy + l.y - r), Math.round(r * 2), Math.round(r * 2));
     }
+    for (const b of this.planks) if (b.glow && b.x - cx < w + 40 && b.x + b.img.width > cx - 40) { out.globalAlpha = mood.lamps * 0.62; out.drawImage(this.warm, b.x - cx + (b.img.width >> 1) - 40, b.y - cy - 14, 80, 80); }
+    this.paintBeam(out, cx, cy, mood.lamps);
     out.globalCompositeOperation = 'source-over'; out.globalAlpha = 1;
 
     for (const f of world.storm.fires) this.paintBlaze(out, f, cx, cy);
@@ -816,6 +827,51 @@ export class Scene {
       const a = ((t / 230 + i / 9) % 1), d = this.smoke[Math.min(4, Math.floor(a * 5))];
       g.globalAlpha = 1 - a * 0.75;
       g.drawImage(d, Math.round(x + a * 34 + Math.sin(a * 7 + i) * 4 * a - d.width / 2), Math.round(y - a * 58 - d.height / 2));
+    }
+    g.globalAlpha = 1;
+  }
+
+  /** The ropes over Lantern Hill: little lanterns all along, and a cord down to each big one. */
+  private paintRopes(g: CanvasRenderingContext2D, cx: number, cy: number, mood: Mood) {
+    if (ROPES[0].x > cx + this.w) return;
+    const put = (x: number, k: number) => {
+      const y = Math.round(ropeAt(x)!) - cy, { img, glow } = this.little[k % this.little.length];
+      g.drawImage(img, x - cx - 4, y); if (mood.lamps < 0.1) return;
+      g.globalAlpha = mood.lamps; g.drawImage(glow, x - cx - 4, y); g.globalAlpha = mood.lamps * 0.2; g.fillStyle = '#ffcf6b'; disc(g, x - cx, y + 6, 9); g.globalAlpha = 1;
+    };
+    g.fillStyle = '#3a3554';
+    for (const f of PLATFORMS) if (f.kind === 'lantern') { const x = Math.round(f.x + f.w / 2), y = Math.round(ropeAt(x)!); if (x > cx && x < cx + this.w) g.fillRect(x - cx, y - cy, 1, f.y - 1 - y); }
+    ROPES.forEach((r, n) => {
+      for (let x = r.x, last = Math.round(r.y); x <= r.to; x++) { const y = Math.round(ropeAt(x)!), a = Math.min(y, last); g.fillStyle = '#3a3554'; g.fillRect(x - cx, a - cy, 1, Math.abs(y - last) + 1); last = y; }
+      for (let x = r.x + 12, k = n * 2; x < r.to - 6; x += 19, k++) if (!PLATFORMS.some((f) => f.kind === 'lantern' && (Math.abs(f.x + f.w / 2 - x) < 7 || (Math.abs(f.x + f.w / 2 - x) < f.w / 2 + 5 && ropeAt(x)! + 14 > f.y - 7)))) put(x, k);
+    });
+  }
+
+  /** The beacon's light sweeping round: long to one side, short as it comes past, then long to the other. */
+  private paintBeam(g: CanvasRenderingContext2D, cx: number, cy: number, lamps: number) {
+    if (lamps < 0.1) return;
+    const [, at] = PROPS.find(([k]) => k === 'beacon')!, x = at - cx, y = groundAt(at) - 2 - BEACON_LIGHT - cy, turn = Math.cos(this.tick / 110), long = Math.round(Math.abs(turn) * 330), way = Math.sign(turn);
+    if (x < -340 || x > this.w + 340) return;
+    g.fillStyle = '#ffe9b0';
+    for (let k = 0; k < 6; k++) {
+      // brightest near the lamp, in steps
+      g.globalAlpha = lamps * 0.05;
+      const reach = Math.round((long * (6 - k)) / 6);
+      for (let i = 14; i < reach; i += 2) { const half = Math.round(5 + i * 0.1); g.fillRect(way > 0 ? x + i : x - i - 2, y - half, 2, half * 2); }
+    }
+    g.globalAlpha = 1;
+  }
+
+  /** Paper lanterns let go from the hill, drifting up behind it. */
+  private paintSkyLanterns(g: CanvasRenderingContext2D, mid: number, dark: number) {
+    const near = clamp((mid - 6860) / 260);
+    if (!near) return;
+    for (let i = 0; i < 16; i++) {
+      const deep = 0.16 + hash(i, 1, 95) * 0.2, high = this.h * 0.8, up = (this.tick * (0.1 + deep * 0.35) + hash(i, 2, 95) * high) % high, span = this.w + 80;
+      const x = Math.round((((hash(i, 3, 95) * span - mid * deep + Math.sin(this.tick / 90 + i) * 5) % span) + span) % span - 40), y = Math.round(this.h * 0.74 - up);
+      g.globalAlpha = near * clamp(up / 40) * clamp((high - up) / 50) * (0.75 + dark * 0.25);
+      if (dark > 0.2) { const a = g.globalAlpha; g.globalAlpha = a * dark * 0.16; g.fillStyle = '#ffcf6b'; disc(g, x + 3, y + 5, 11); disc(g, x + 3, y + 5, 7); g.globalAlpha = a; }
+      g.drawImage(this.aloft[i % this.aloft.length], x, y);
     }
     g.globalAlpha = 1;
   }
@@ -1303,9 +1359,9 @@ export class Scene {
   }
 
   /** After a race in the rain he is asleep by the steps until the winner's name wakes him. */
-  private dogs({ sky, seed }: World, { finale, choosing }: Hud): Dog[] {
-    if (choosing || !dogWeather(sky)) return [];
-    if (!finale) return dogsOf(sky, seed);
+  private dogs(world: World, { finale, choosing }: Hud): Dog[] {
+    if (choosing || !dogWeather(world.sky)) return [];
+    if (!finale) return dogsNow(world);
     const awake = finale.age >= ANNOUNCED;
     if (awake && !this.woofs.has(COTTAGE_DOG)) this.woofs.set(COTTAGE_DOG, this.tick);
     return [{ x: COTTAGE_DOG, pose: awake ? 'sit' : 'sleep' }];

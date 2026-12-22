@@ -1,5 +1,6 @@
 import { chance } from './chance.ts';
 import { applyHit, hurtBox, overlaps, type Box, type Hit } from './combat.ts';
+import { dogsNow } from './dog.ts';
 import { GOAL_X, PITS, PLATFORMS, PROPS, SHOPS, START, groundAt, segmentAt, spotOf, type PropKind } from './level.ts';
 import type { Player } from './physics.ts';
 import { raided } from './shops.ts';
@@ -14,7 +15,7 @@ export const WEATHERS: readonly Weather[] = ['clear', 'snow', 'rain', 'storm'];
 export const FAIR: Sky = { time: 'day', weather: 'clear' };
 
 /** What this luck is for. The other files have the numbers below. */
-const DRAW = { time: 80, weather: 81, wait: 82, kind: 83, near: 84, which: 85, off: 86, ice: 87, gap: 88 };
+const DRAW = { time: 80, weather: 81, wait: 82, kind: 83, near: 84, which: 85, off: 86, ice: 87, gap: 88, dog: 89 };
 
 /** A third each for the hour. Half of all races are clear, and the other half are shared evenly. */
 export function skyOf(seed: number): Sky {
@@ -43,22 +44,25 @@ export function icePatches(seed: number): Patch[] {
 
 // ---- Thunderstorm ----
 
-/** at: the racer, shop or thing in WOOD it is meant for. It lands when age reaches LIGHTNING.warn. */
-export interface Bolt { id: number; kind: 'far' | 'racer' | 'wood' | 'keeper'; at: number; x: number; y: number; age: number }
+/** at: the racer, shop, thing in WOOD or dog it is meant for. It lands when age reaches LIGHTNING.warn. */
+export interface Bolt { id: number; kind: 'far' | 'racer' | 'wood' | 'keeper' | 'dog'; at: number; x: number; y: number; age: number }
 /** Burns whoever touches it. x is its middle, y the top of what it burns on, and deep how far down that goes too. */
 export interface Fire { id: number; x: number; y: number; half: number; deep: number; left: number }
 export interface Storm {
   wait: number; strikes: number; bolts: Bolt[]; fires: Fire[];
   /** Shops whose keeper was struck, by position in SHOPS. Shut for the rest of the race. */
   lost: number[];
+  /** Where the dogs are that were struck. It happens to each only once. */
+  singed: number[];
 }
-export const newStorm = (): Storm => ({ wait: LIGHTNING.first, strikes: 0, bolts: [], fires: [], lost: [] });
+export const newStorm = (): Storm => ({ wait: LIGHTNING.first, strikes: 0, bolts: [], fires: [], lost: [], singed: [] });
 
 /**
  * Frames, except odds, which are shares of all strikes; the rest land far away and do nothing.
+ * dog is a separate event, so it takes nothing from the others: after each strike, some frames later, these odds of one more bolt just for Muttley.
  * near is how far from some racer it looks for wood, so people see it happen. reach is how close to its victim is too close.
  */
-export const LIGHTNING = { first: 240, every: [210, 510], warn: 48, over: 90, odds: { keeper: 0.01, racer: 0.33, wood: 0.36 }, near: 230, reach: 13 } as const;
+export const LIGHTNING = { first: 240, every: [210, 510], warn: 48, over: 90, odds: { keeper: 0.01, racer: 0.33, wood: 0.36 }, dog: { odds: 0.1, after: 100 }, near: 230, reach: 13 } as const;
 /** A fire lasts time frames and is low enough to jump. */
 export const FIRE = { time: 360, tall: 18, catches: 8 };
 
@@ -87,19 +91,28 @@ function aim(storm: Storm, fighters: Player[], seed: number): Bolt {
   return bolt('far', -1, x + (chance(seed, DRAW.off, n) - 0.5) * 300, 0);
 }
 
+/** A bolt for one of the dogs not struck yet, if luck has it. */
+function aimAtDog(sky: Sky, storm: Storm, seed: number): Bolt[] {
+  const luck = chance(seed, DRAW.dog, storm.strikes) / LIGHTNING.dog.odds, dogs = dogsNow({ sky, seed, storm }).filter((d) => !d.sad);
+  if (luck >= 1 || !dogs.length) return [];
+  const at = Math.floor(luck * dogs.length), { x } = dogs[at];
+  return [{ id: -storm.strikes, kind: 'dog', at, x, y: groundAt(x), age: 0 }];   // below zero, so it never shares a number with a strike
+}
+
 export function stepWeather(sky: Sky, storm: Storm, fighters: Player[], seed: number): Hit[] {
   const hits: Hit[] = [];
   if (sky.weather === 'storm' && --storm.wait <= 0) {
     storm.strikes++;
     storm.bolts = [...storm.bolts, aim(storm, fighters, seed)];
     storm.wait = LIGHTNING.every[0] + Math.floor(chance(seed, DRAW.wait, storm.strikes) * (LIGHTNING.every[1] - LIGHTNING.every[0]));
-  }
+  } else if (sky.weather === 'storm' && storm.strikes && storm.wait === LIGHTNING.dog.after) storm.bolts = [...storm.bolts, ...aimAtDog(sky, storm, seed)];
   storm.bolts = storm.bolts.filter((b) => {
     b.age++;
     const p = b.kind === 'racer' ? fighters[b.at] : null;
     if (p && b.age <= LIGHTNING.warn && !p.gone && !p.finished) { b.x = p.x; b.y = p.y; }   // it follows them until it lands
     if (b.age === LIGHTNING.warn) {
       if (b.kind === 'keeper') storm.lost = [...storm.lost, b.at];
+      if (b.kind === 'dog') storm.singed = [...storm.singed, b.x];
       if (b.kind === 'wood') storm.fires = [...storm.fires, { id: b.id, x: b.x, y: b.y, half: WOOD[b.at].half, deep: WOOD[b.at].deep, left: FIRE.time }];
       if (b.kind === 'racer') fighters.forEach((to, i) => {
         if (to.finished || to.gone || to.guard || Math.abs(to.x - b.x) > LIGHTNING.reach || Math.abs(to.y - b.y) > 24) return;
