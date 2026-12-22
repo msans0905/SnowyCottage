@@ -1,10 +1,10 @@
 import { chance } from './chance.ts';
 import { overlaps, hurtBox, type Hit } from './combat.ts';
 import { begin, fallOut, type Player } from './physics.ts';
-import { BUY, FALCONS, REEL, SHIELD, SPIN, SYMBOLS, ULTS, ULT_FRAMES, falconLimit, symbolFrom } from './ultimates.ts';
+import { BUY, FALCONS, PEN, REEL, SHIELD, SPIN, SYMBOLS, ULTS, ULT_FRAMES, falconLimit, symbolFrom } from './ultimates.ts';
 
-// Ultimates that reach other racers without being thrown: Mass's falcons and
-// Jewca's group buy. Pure, like physics.ts.
+// Ultimates that reach other racers without being thrown: Mass's falcons,
+// Jewca's group buy and Gio's pen. Pure, like physics.ts.
 
 /** One bird. It has no place in the world until it dives: every screen shows it in its own sky. */
 export interface Falcon {
@@ -32,6 +32,12 @@ function choose(f: Falcon, flock: Falcon[], fighters: Player[], seed: number) {
   return others.length ? others[Math.floor(chance(seed, DRAW.target + f.slot, f.by, uses) * others.length)] : NOBODY;
 }
 
+/** The space around a fighter that counts as passing them. */
+function around(p: Player, reach: number) {
+  const b = hurtBox(p);
+  return { x: b.x - reach, y: b.y - reach, w: b.w + reach * 2, h: b.h + reach * 2 };
+}
+
 export function stepSpecials(flock: Falcon[], fighters: Player[], seed: number): { falcons: Falcon[]; hits: Hit[] } {
   const hits: Hit[] = [];
   const falcons = flock.filter((f) => {
@@ -42,7 +48,8 @@ export function stepSpecials(flock: Falcon[], fighters: Player[], seed: number):
       if (!canBeCaught(p)) f.to = NOBODY;
       else {
         f.x = p.x; f.y = p.y;
-        if (f.age === FALCONS.strikes) { hits.push({ by: f.by, to: f.to, kind: 'falcon', power: 1, x: p.x, y: p.y - 14 }); fallOut(p); }
+        if (f.age === FALCONS.strikes && p.ghost && p.dash) f.to = NOBODY;   // straight through
+        else if (f.age === FALCONS.strikes) { hits.push({ by: f.by, to: f.to, kind: 'falcon', power: 1, x: p.x, y: p.y - 14 }); fallOut(p); }
       }
     }
     return f.age < FALCONS.leaves;
@@ -57,10 +64,18 @@ export function stepSpecials(flock: Falcon[], fighters: Player[], seed: number):
     // Settled as the lever is pulled, so every screen can stop its reel on it
     if (p.reel === REEL.time) p.rolled = symbolFrom(chance(seed, DRAW.buyer, by, p.ults));
     if (p.reel === REEL.time - REEL.stop) { p.buys = p.rolled; p.buyTime = BUY.time; p.bought = []; if (p.rolled === SYMBOLS) p.shield = SHIELD; }
+    // Whoever Gio passes has to try the pen. Not again until their head has cleared
+    if (p.pen && !p.gone) fighters.forEach((to, i) => {
+      if (i === by || to.finished || to.gone || to.guard || to.frozen || to.haze || !overlaps(around(p, PEN.reach), hurtBox(to))) return;
+      if (to.action === 'ult') to.reel = 0;
+      begin(to, 'none');
+      to.dash = 0; to.queued = 0; to.puff = PEN.puff; to.mellow = PEN.slow; to.haze = PEN.haze;
+      hits.push({ by, to: i, kind: 'pen', power: 0, x: to.x, y: to.y - 20 });
+    });
     if (!p.buys || p.gone) return;
-    const me = hurtBox(p), near = { x: me.x - BUY.reach, y: me.y - BUY.reach, w: me.w + BUY.reach * 2, h: me.h + BUY.reach * 2 };
+    const near = around(p, BUY.reach);
     fighters.forEach((to, i) => {
-      if (!p.buys || i === by || to.finished || to.gone || to.guard || to.spin || p.bought.includes(i) || !overlaps(near, hurtBox(to))) return;
+      if (!p.buys || i === by || to.finished || to.gone || to.guard || to.frozen || to.spin || p.bought.includes(i) || !overlaps(near, hurtBox(to))) return;
       p.bought.push(i);
       if (--p.buys === 0) p.buyTime = 0;
       begin(to, 'none');

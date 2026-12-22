@@ -11,7 +11,7 @@ import { createWorld, stepWorld, type World } from '../src/world.ts';
 /** Busy but repeatable button mashing, different for each racer. */
 function mash(racer: number, frame: number): Input {
   const n = Math.imul((frame >> 3) + racer * 977 + 1, 2654435761) >>> 0;
-  return { right: n % 5 < 4, left: n % 7 === 0, jump: (n >> 5) % 3 === 0, down: (n >> 9) % 6 === 0, punch: (n >> 13) % 2 === 0, ult: (n >> 17) % 5 === 0 };
+  return { right: n % 5 < 4, left: n % 7 === 0, jump: (n >> 5) % 3 === 0, down: (n >> 9) % 6 === 0, punch: (n >> 13) % 2 === 0, ult: (n >> 17) % 5 === 0, dash: (n >> 21) % 4 === 0 };
 }
 const play = (w: World, from: number, to: number) => {
   for (let f = from; f < to; f++) stepWorld(w, ROSTER.map((_, i) => mash(i, f)));

@@ -1,7 +1,7 @@
 # SnowyCottage
 platformer combat game
 
-So far: a character select screen and one map. You run and jump from a snowy cottage lane to a lodge on a hill, and the scenery and the time of day change on the way. You can punch, smash and dash, break ice ledges and bridges, and fall into pits, but there are no rivals yet.
+So far: a character select screen and one map. You run and jump from a snowy cottage lane to Mass's cottage on a hill, and the scenery and the time of day change on the way. You can punch, smash and dash, break ice ledges and bridges, and fall into pits, but there are no rivals yet.
 
 ## Run it
 
@@ -18,10 +18,11 @@ npm run build    # static site in dist/
 
 | Key | Does |
 | --- | --- |
-| Left / Right or A / D | Move. Double tap to dash |
+| Left / Right | Move |
+| D | Dash |
 | Up or W | Jump, again in the air for a second jump |
 | Space | Punch. Hold to charge: red, then purple, hits harder. Let go to throw it |
-| Shift | Ultimate, every 5 seconds. Aidan, Brad, Dan, Deez, Mass, Jewca and Seb so far |
+| Shift | Ultimate, every 5 seconds. Aidan, Brad, Dan, Deez, Gio, Mass, Jewca and Seb so far |
 | Down or S | In the air: smash. On a ledge: drop through |
 | R / Esc | Restart / change racer |
 | M | Music on or off, also the button in the top right |

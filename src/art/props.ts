@@ -1,6 +1,7 @@
 import type { PlatformKind, PropKind } from '../level.ts';
 import { STALL_UP } from '../level.ts';
 import type { Sprite } from './buildings.ts';
+import { finishArch, massCottage } from './cottage.ts';
 import { drawText } from './font.ts';
 import { COOL_STONE, LEAVES, OAK, OUTLINE, SNOW, WARM_STONE, WOOD, icicles, planks, puff, snowCap, stone, type Circle } from './materials.ts';
 import { Surface, clamp, fbm, hash, lerp, mix, noise, pick } from './surface.ts';
@@ -390,6 +391,7 @@ export const PROP_ART: Record<PropKind, (seed: number) => Sprite> = {
   pine: (n) => pine(78 + Math.round(hash(n, 7) * 22), n),
   pineTall: (n) => pine(118 + Math.round(hash(n, 7) * 34), n),
   squatRed: () => squatter([0xd8604c, 0xc7463c, 0x8f2d35], 0x33725f, true, false), squatBlue: () => squatter([0x4674b8, 0x315899, 0x26427a], 0xdb8a33, false, true),
+  massCottage, finish: finishArch,
   stallRed: () => stall(0xc7463c, 1), stallGreen: () => stall(0x3b8068, 2), stallBlue: () => stall(0x3b64a8, 3),
 };
 
@@ -425,8 +427,8 @@ export function platformArt(kind: PlatformKind, w: number, seed: number, up: num
     }
     icicles(s, 7, w + 5, (x) => top + 8 + noise((x - 4) / 5, 0, seed) * 6, 18, seed);
   } else {
-    const deep = kind === 'bridge' ? 7 : 6;
-    if (kind === 'bridge') {
+    const hung = kind === 'bridge' || kind === 'balcony', deep = hung ? 7 : 6;
+    if (hung) {
       for (let x = 20; x < w; x += 58) { s.rect(x + 3, top + 4, 5, 15, planks(OAK, x, 3)); s.line(x + 5, top + 17, x + 18, top + 6, OAK[1], 2); s.line(x + 5, top + 17, x - 8, top + 6, OAK[1], 2); }
     } else for (const x of [13, w - 2]) {
       s.rect(x - 2, top + 4, 4, up - 4, planks(WOOD, x, 4));

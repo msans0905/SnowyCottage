@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EFFECTS } from '../src/combat.ts';
 import { DUMMY_AREA } from '../src/dummy.ts';
-import { CHARGE, NO_INPUT, PUNCH, SMASH, createPlayer, fistPower, step, type Input, type Player } from '../src/physics.ts';
+import { DASH, CHARGE, NO_INPUT, PUNCH, SMASH, createPlayer, fistPower, step, type Input, type Player } from '../src/physics.ts';
 import { createWorld, stepWorld } from '../src/world.ts';
 
 const press = (o: Partial<Input>): Input => ({ ...NO_INPUT, ...o });
@@ -81,17 +81,14 @@ test('down on the ground is not a smash', () => {
   assert.equal(p.action, 'none');
 });
 
-test('double tap dashes, on the ground and once in the air; one tap or two slow taps do not', () => {
-  const dashed = (second: number, y = 0) => {
-    const p = createPlayer(); p.y -= y; p.grounded = !y;
-    let n = 0;
-    for (let i = 0; i < second + 6; i++) { step(p, press({ right: i < 2 || i >= second })); if (p.dash) n++; }
-    return n > 0;
-  };
-  assert.ok(dashed(6)); assert.ok(dashed(6, 80)); assert.ok(!dashed(30));
-  assert.equal(run(createPlayer(), 30, () => ({ right: true })).dashWait, 0);
-  const other = run(createPlayer(), 8, (i) => (i < 2 ? { right: true } : i > 4 ? { left: true } : {}));
-  assert.equal(other.dashWait, 0);
+test('the dash button dashes the way they steer or face, on the ground and once in the air, and not again too soon', () => {
+  const p = run(createPlayer(), 2, () => ({ dash: true })); assert.ok(p.dash && p.vx > 300);
+  const back = run(createPlayer(), 2, () => ({ dash: true, left: true })); assert.ok(back.dash && back.vx < -300);
+  const facing = run(createPlayer(), 12, (i) => ({ left: i < 2, dash: i > 9 })); assert.ok(facing.vx < -300);
+  const air = createPlayer(); air.y -= 150; air.grounded = false; let n = 0;
+  for (let i = 0; i < 30; i++) { const was = air.dash; step(air, press({ dash: i % 2 === 0 })); air.dashWait = 0; if (air.dash > was) n++; } assert.equal(n, 1);
+  let again = 0; const q = createPlayer(); for (let i = 0; i < DASH.wait * 3 - 1; i++) { const was = q.dash; step(q, press({ dash: i % 2 === 0 })); if (q.dash > was) again++; } assert.equal(again, 3);
+  const taps = run(createPlayer(), 12, (i) => ({ right: i < 2 || i > 5 })); assert.equal(taps.dashWait, 0, 'double taps do nothing');
 });
 
 test('the dummy wanders, stays near the start and replays the same', () => {

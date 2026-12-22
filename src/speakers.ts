@@ -55,6 +55,24 @@ export class Speakers {
     s.connect(g).connect(side).connect(out); s.start();
   }
 
+  private weather: { name: SoundName; until: number; gain: GainNode; source: AudioBufferSourceNode } | null = null;
+
+  /** Keeps one long sound going, each copy fading into the next. Call every frame. */
+  ambience(name: SoundName | null) {
+    const { ctx, out, weather } = this, FADE = 0.8, wanted = this.on && !document.hidden ? name : null;
+    if (weather && weather.name !== wanted && ctx) {
+      weather.gain.gain.cancelScheduledValues(ctx.currentTime); weather.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.15); weather.source.stop(ctx.currentTime + 1);
+      this.weather = null;
+    }
+    const buffer = wanted && this.ready.get(wanted);
+    if (!wanted || !buffer || !ctx || !out || ctx.state !== 'running' || (this.weather && ctx.currentTime < this.weather.until)) return;
+    const source = ctx.createBufferSource(), gain = ctx.createGain(), t = ctx.currentTime;
+    source.buffer = buffer;
+    gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(1, t + FADE); gain.gain.setValueAtTime(1, t + buffer.duration - FADE); gain.gain.linearRampToValueAtTime(0, t + buffer.duration);
+    source.connect(gain).connect(out); source.start();
+    this.weather = { name: wanted, until: t + buffer.duration - FADE, gain, source };
+  }
+
   /** A new race or screen: do not compare it with the last one. */
   reset() { this.listener.reset(); }
 

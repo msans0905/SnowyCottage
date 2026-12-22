@@ -1,54 +1,38 @@
-import { BUILDINGS, type BuildingName } from './buildings.ts';
-import { GOAL_X, HOUSES, LEVEL_WIDTH, PLATFORMS, PROPS, ZONES, floorAt, groundAt, pitAt, segmentAt, zoneIndexAt } from './level.ts';
+import { ANNOUNCED, type Finale } from './finale.ts';
+import { FRONT_TOP, cottageFront } from './art/cottage.ts';
+import { onFire, stinks, type Tally } from './tally.ts';
+import { BUILDINGS, SHOP_LOOKS, shopSpec, type BuildingName } from './buildings.ts';
+import { START, COTTAGE, GOAL_X, HOUSES, LEVEL_WIDTH, PLATFORMS, PROPS, SHOPS, ZONES, floorAt, shopLook, spotOf, groundAt, pitAt, segmentAt, zoneIndexAt } from './level.ts';
 import { FLOOR, followY, restingY } from './camera.ts';
 import { ROSTER, SKINS, lookOf, type CharacterName } from './characters.ts';
 import { CARD_H, CARD_W, cardAt, titleY } from './select.ts';
 import { hurtBox } from './combat.ts';
 import { projectileBox, type Projectile } from './projectiles.ts';
 import { BLEED, ULTS, ULT_FRAMES } from './ultimates.ts';
-import { DEBT, FALCONS, HOOPS, REEL, RHINO, BUY, SHIELD, SPIN, SYMBOLS, reelAt } from './ultimates.ts';
+import { DEBT, FALCONS, HOOPS, PEN, REEL, RHINO, BUY, SHIELD, SPIN, SYMBOLS, reelAt } from './ultimates.ts';
 import type { Falcon } from './specials.ts';
 import { PANEL_W, REEL_H, REEL_W, REEL_X, REEL_Y, paintSlots } from './art/slots.ts';
 import { breakable, platformBoxes, touches } from './platforms.ts';
 import { CHARGE, DASH, PUNCH, SMASH, fistPower, type Player, type Power } from './physics.ts';
+import { BANDITS, BOOST, GHOST, GOODS, SERVE, SHUT, SNOWBALL, type Good } from './goods.ts';
+import { raided, shopAt } from './shops.ts';
 import type { World } from './world.ts';
 import { paintEffects } from './art/effects.ts';
+import { goodIcon, shutter } from './art/goods.ts';
+import { ashes, icePatch } from './art/weather.ts';
+import { moodAt, type Mood } from './sky.ts';
+import { FIRE, LIGHTNING, fireBox, icePatches, onIce, type Bolt, type Fire, type Weather } from './weather.ts';
 import { mirror, paintBuilding, type Sprite } from './art/buildings.ts';
-import { drawText } from './art/font.ts';
+import { textWidth, drawText } from './art/font.ts';
 import { OUTLINE, SNOW, puff } from './art/materials.ts';
 import { FIST, FRAMES, PLAYER_FOOT, PLAYER_H, PLAYER_W, STAR, playerArt, type Pose } from './art/player.ts';
 import { CARD_OX, CARD_OY, paintCards } from './art/portraits.ts';
 import { PROP_ART, crack, icefall, pine, platformArt, smokeDabs, tower } from './art/props.ts';
-import { Surface, clamp, hash, lerp, mix, noise, smooth } from './art/surface.ts';
+import { pick, Surface, clamp, hash, lerp, mix, noise } from './art/surface.ts';
 import { CHUNK, GROUND_TOP, gentleGround, hills, mountains, paintGround } from './art/terrain.ts';
 
 const MARGIN = 420;
 const MAX_W = 800, MAX_H = 360;
-
-/** Sky and light for each zone. The hour moves on as you walk: morning to starlit night. */
-interface Mood { top: number; mid: number; low: number; haze: number; ambient: number; lamps: number; stars: number; aurora: number }
-const MOODS: Mood[] = [
-  { top: 0x4a96d6, mid: 0x7cc4ea, low: 0xc6eef8, haze: 0xa9d6f0, ambient: 0xffffff, lamps: 0.12, stars: 0, aurora: 0 },
-  { top: 0x5688d2, mid: 0xa5c4e8, low: 0xffe6c0, haze: 0xdccfdf, ambient: 0xffefdc, lamps: 0.35, stars: 0, aurora: 0 },
-  { top: 0x5672c2, mid: 0xc8a8c0, low: 0xffd8a4, haze: 0xdab6c6, ambient: 0xf9dccb, lamps: 0.5, stars: 0, aurora: 0 },
-  { top: 0x5459ac, mid: 0xdb86a4, low: 0xffc888, haze: 0xd598b4, ambient: 0xf2c0c0, lamps: 0.7, stars: 0.15, aurora: 0 },
-  { top: 0x262c70, mid: 0x5c55a8, low: 0xcf8cc2, haze: 0x6963b0, ambient: 0xa89fe2, lamps: 0.9, stars: 0.7, aurora: 0.25 },
-  { top: 0x0c1238, mid: 0x1c2a68, low: 0x3d62a4, haze: 0x26367a, ambient: 0x7785cc, lamps: 1, stars: 1, aurora: 1 },
-];
-
-function moodAt(x: number): Mood {
-  let m = MOODS[0];
-  for (let i = 1; i < ZONES.length; i++) {
-    const t = smooth((x - ZONES[i].x + 450) / 900);
-    if (t <= 0) break;
-    const n = MOODS[i], a = m;
-    m = {
-      top: mix(a.top, n.top, t), mid: mix(a.mid, n.mid, t), low: mix(a.low, n.low, t), haze: mix(a.haze, n.haze, t), ambient: mix(a.ambient, n.ambient, t),
-      lamps: lerp(a.lamps, n.lamps, t), stars: lerp(a.stars, n.stars, t), aurora: lerp(a.aurora, n.aurora, t),
-    };
-  }
-  return m;
-}
 
 const css = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
@@ -85,8 +69,21 @@ export interface Hud {
   time: number; started: boolean; touch: boolean; choosing: boolean; boxes: boolean;
   /** Lines at the bottom of the select screen, or under the results. */
   notes: string[];
-  party?: { taken: CharacterName[]; count: number; notice: string };
+  party?: { taken: CharacterName[]; ready: CharacterName[]; count: number; notice: string };
+  /** Races won in a row, for the select screen. */
+  streaks: Tally['streaks'];
+  /** Last places in a row, likewise. */
+  losses: Tally['losses'];
+  /** The winner going into the cottage. */
+  finale?: Finale;
+  /** The scoreboard, once the race is over. age is in steps. */
+  board?: Tally & { age: number };
 }
+/** Steps until the new win is marked on the scoreboard. */
+export const TALLIED = 45;
+/** And until whoever came last gets theirs. */
+export const PLOPPED = TALLIED + 40;
+const HOUR = { day: 'Daytime', evening: 'Evening', night: 'Night' }, WEATHER: Record<Weather, string> = { clear: 'clear skies', snow: 'snow and icy roads', rain: 'rain', storm: 'thunderstorm' };
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const ordinal = (n: number) => n + (['', 'st', 'nd', 'rd'][n] ?? 'th');
 
@@ -99,20 +96,24 @@ const DIP = [1, 2, 3, 3, 2, 1, 0, -1, -1, 0];
 /** Where the camera should think the feet are: the road, for anyone dropping from the sky. */
 const cameraFeet = (p: Player) => (p.gone || p.dropping ? groundAt(p.x) : p.y);
 
-interface View { dropping: boolean; action: string; tail: { x: number; y: number }[]; wasGrounded: boolean; rhino: number; hoops: number; minWin: boolean; bald: boolean; gone: boolean; bleed: number; x: number; y: number }
-const newView = (p: Player): View => ({ tail: Array.from({ length: 7 }, () => ({ x: p.x, y: p.y - 17 })), wasGrounded: true, dropping: false, action: 'none', rhino: p.rhino, hoops: p.hoops, minWin: false, bald: p.bald, gone: p.gone > 0, bleed: p.bleed, x: p.x, y: p.y });
+interface View { dropping: boolean; action: string; tail: { x: number; y: number }[]; wasGrounded: boolean; rhino: number; hoops: number; pen: number; served: number; denied: number; frozen: number; search: number; minWin: boolean; bald: boolean; gone: boolean; bleed: number; x: number; y: number; burning: number; zap: number }
+const newView = (p: Player): View => ({ tail: Array.from({ length: 7 }, () => ({ x: p.x, y: p.y - 17 })), wasGrounded: true, dropping: false, action: 'none', rhino: p.rhino, hoops: p.hoops, pen: p.pen, served: p.served.length, denied: p.denied.length, frozen: p.frozen, search: p.search, minWin: false, bald: p.bald, gone: p.gone > 0, bleed: p.bleed, x: p.x, y: p.y, burning: p.burning, zap: -99 });
 
 export class Scene {
   /** Which fighter this screen follows. Each device has its own. */
   me = 0;
   w = 480;
   h = 270;
+  /** What to look at instead of a racer. */
+  look: number | null = null;
   camX = 0;
   camY = 0;
 
+  private rail = { front: cottageFront(), kept: layer(COTTAGE.half * 2, 214) };
   private sky = layer(MAX_W, MAX_H);
   private work = layer(MAX_W, MAX_H);
   private lit = layer(MAX_W, MAX_H);
+  private blur = layer(MAX_W, MAX_H);
   private body = layer(Math.max(PLAYER_W, STAR.w), Math.max(PLAYER_H, STAR.h));
   private skyKey = '';
   private ground = paintGround();
@@ -120,6 +121,15 @@ export class Scene {
   private hills = hills(0.26, MARGIN);
   private clouds = this.paintClouds();
   private solid: Placed[] = [];
+  /** Each shop on the street, every way it can look, as itself and as a police station. */
+  private shops: { on: Placed; usual: Sprite[]; police: Sprite[]; raid: boolean; refuse: { at: number; x: number } | null }[] = [];
+  /** When this screen's racer was last thrown out of a shop. */
+  private refused = -999;
+  private shutters = {} as Record<Good, HTMLCanvasElement>;
+  /** Border patrol on their way out, after a search. */
+  /** Speech over the shopkeepers this frame. */
+  private shouts: { img: HTMLCanvasElement; x: number; y: number }[] = [];
+  private leaving: { x: number; y: number; age: number }[] = [];
   private behind: Placed[] = [];
   private planks: { img: HTMLCanvasElement; cracked: HTMLCanvasElement[]; x: number; y: number }[] = [];
   private front: { img: HTMLCanvasElement; x: number }[] = [];
@@ -135,9 +145,22 @@ export class Scene {
   private dust: { x: number; y: number; vx: number; vy: number; life: number; c?: string }[] = [];
   /** Projectiles last seen, to notice when one ends. */
   private flying = new Map<number, Projectile>();
-  private marks: { x: number; y: number; age: number }[] = [];
+  /** Vapour from the pen, drifting up. */
+  /** Green wafts off whoever came last. */
+  private fumes: { x: number; y: number; age: number; way: number }[] = [];
+  private vapour: { x: number; y: number; vx: number; age: number; big: number }[] = [];
+  private marks: { x: number; y: number; age: number; good?: Good }[] = [];
+  /** The latest thing this screen's racer bought. */
+  private bought: { good: Good; at: number } | null = null;
   private flakes = Array.from({ length: 130 }, (_, i) => ({ x: hash(i, 1) * 2000, y: hash(i, 2) * 2000, z: 0.4 + hash(i, 3) * 1.1, s: hash(i, 4) }));
   private shards: Shard[] = [];
+  /** How brightly the last lightning still lights everything, and which bolts have landed. */
+  private flash = 0;
+  private landed = new Set<number>();
+  private keeperGone = -999;
+  private ash = ashes();
+  private spirit = goodIcon('ghost', 7).toCanvas();
+  private ice: { seed: number; sheets: { img: HTMLCanvasElement; x: number; y: number }[] } = { seed: -1, sheets: [] };
   /** Frames since each platform was last knocked. */
   private knocks = new Map<number, { age: number; hard: boolean }>();
   /** The fighters in the frame being drawn. */
@@ -150,7 +173,7 @@ export class Scene {
     for (const bald of [false, true]) playerArt('Deez', { bald, hatless: false, rhino: 1 });
     for (const bald of [false, true]) playerArt('Seb', { bald, hatless: false, hoops: 1 });
     const houses = {} as Record<BuildingName, Sprite & { width: number }>;
-    for (const k of Object.keys(BUILDINGS) as BuildingName[]) houses[k] = paintBuilding(BUILDINGS[k]);
+    for (const k of Object.keys(BUILDINGS) as BuildingName[]) if (!('sells' in BUILDINGS[k])) houses[k] = paintBuilding(BUILDINGS[k]);
 
     for (const [kind, x] of PROPS) {
       const p = { s: PROP_ART[kind](x), x, y: groundAt(x) - 2, cool: kind === 'crystal' };
@@ -158,7 +181,18 @@ export class Scene {
       if (/pine|bare|icefall|tower|bigTree/.test(kind)) this.solid.unshift(p); else this.solid.push(p);
     }
     const at = this.solid.findIndex((p) => p.s.img.height < 100);
-    this.solid.splice(at, 0, ...HOUSES.map((h) => ({ s: h.flip ? mirror(houses[h.kind]) : houses[h.kind], x: h.x, y: groundAt(h.x) - 2 })));
+    const looks = (good: Good) => Array.from({ length: SHOP_LOOKS }, (_, n) => paintBuilding(shopSpec(good, n)));
+    const goods = {} as Record<Good, ReturnType<typeof looks>>;
+    for (const good of Object.keys(GOODS) as Good[]) { goods[good] = looks(good); this.shutters[good] = shutter(good).toCanvas(); }
+    const placed = HOUSES.map((h, n): Placed => {
+      const s = houses[h.kind] ?? goods[SHOPS.find((o) => o.house === n)!.sells][0];
+      return { s: h.flip ? mirror(s) : s, x: h.x, y: groundAt(h.x) - 2 };
+    });
+    this.solid.splice(at, 0, ...placed);
+    this.shops = SHOPS.map((s) => {
+      const turn = (all: typeof goods.jump) => (s.flip ? all.map(mirror) : all);
+      return { on: placed[s.house], usual: turn(goods[s.sells]), police: turn(goods.police), raid: false, refuse: null };
+    });
 
     for (const f of PLATFORMS) {
       const a = platformArt(f.kind, f.w, f.x, groundAt(f.x + f.w / 2) - f.y + ((f.kind === 'ledge' || f.kind === 'pillar') && pitAt(f.x + f.w / 2) ? 110 : 0));
@@ -215,20 +249,53 @@ export class Scene {
     const p = fighters[this.me];
     this.camX = this.targetX(p); this.camY = restingY(cameraFeet(p), this.camX + this.w / 2, this.h);
     this.views = fighters.map(newView);
-    this.dust = []; this.flashes = []; this.shards = []; this.marks = []; this.flying.clear(); this.knocks.clear(); this.card = { zone: -1, at: 0 };
+    this.dust = []; this.flashes = []; this.shards = []; this.marks = []; this.vapour = []; this.fumes = []; this.bought = null; this.refused = -999; for (const o of this.shops) o.refuse = null; this.leaving = []; this.flying.clear(); this.knocks.clear(); this.flash = 0; this.landed.clear(); this.keeperGone = -999; this.card = { zone: -1, at: 0 };
   }
 
-  private targetX = (p: Player) => clamp(p.x - this.w / 2 + p.facing * 26, 0, LEVEL_WIDTH - this.w);
+  private targetX = (p: Player) => clamp((this.look ?? (p.finished ? Math.max(p.x, GOAL_X + 140) : p.x + p.facing * 26)) - this.w / 2, 0, LEVEL_WIDTH - this.w);
 
   /** Camera, scarf and particles. Runs once per simulation step. */
-  update({ fighters, hits, breaks, strikes, projectiles, platforms: { broken } }: World) {
+  update({ fighters, hits, breaks, strikes, projectiles, seed, sky, storm, platforms: { broken } }: World) {
     const p = fighters[this.me];
     this.tick++;
-    this.camX += (this.targetX(p) - this.camX) * 0.07;
+    this.camX += (this.targetX(p) - this.camX) * (p.flying ? 0.25 : 0.07);   // DEV: keeps up with flying
     this.camY = followY(this.camY, cameraFeet(p), this.camX + this.w / 2, this.h);
 
-    fighters.forEach((f, i) => this.follow(f, this.views[i] ??= newView(f)));
+    fighters.forEach((f, i) => {
+      const v = this.views[i] ??= newView(f);
+      if (f.served.length > v.served) {
+        const good = f.raid ? 'police' : SHOPS[f.served[f.served.length - 1]].sells;
+        if (i === this.me) this.bought = { good, at: this.tick };
+        this.flashes.push({ kind: 'burst', x: f.x, y: f.y - 14, age: 0, power: 0 });
+        for (let k = 0; k < 6; k++) this.marks.push({ x: f.x - 18 + k * 7, y: f.y - 6 - (k % 3) * 9, age: 0, good });
+      }
+      v.served = f.served.length;
+      if (f.denied.length > v.denied) {
+        const shop = f.denied[f.denied.length - 1], s = spotOf(seed, shop);
+        this.shops[shop].refuse = { at: this.tick, x: v.x };
+        if (i === this.me && !f.raid) this.refused = this.tick;
+        this.flashes.push({ kind: 'burst', x: v.x, y: s.y - 12, age: 0, power: 1 });
+        this.kick(v.x, s.y, 14, 4, -1.2);
+        for (let k = 0; k < 12; k++) this.fumes.push({ x: v.x + (Math.random() - 0.5) * 24, y: s.y - Math.random() * 22, age: Math.floor(Math.random() * 14), way: Math.random() * 6 });
+      }
+      v.denied = f.denied.length;
+      this.follow(f, v);
+    });
+    this.shops.forEach((o, i) => {
+      const raid = raided(fighters, i);
+      if (raid === o.raid) return;
+      // a cloud of snow hides the change
+      o.raid = raid;
+      const s = spotOf(seed, i);
+      for (let k = 0; k < 70; k++) this.dust.push({ x: s.x + Math.random() * s.w, y: s.y + 50 - Math.random() * 150, vx: (Math.random() - 0.5) * 2.6, vy: -Math.random() * 1.4, life: 26 + Math.random() * 26, c: ['#ffffff', '#d8e4fa', raid ? '#5c8ce8' : '#b4c8ee'][k % 3] });
+      for (let k = 0; k < 16; k++) this.puff(s.x + Math.random() * s.w, s.y + 40 - Math.random() * 120, (Math.random() - 0.5) * 0.8, 1);
+    });
+    this.watchStorm(storm.bolts, storm.fires);
+    if (sky.weather === 'snow' && this.tick % 4 === 0) for (const f of fighters) if (Math.abs(f.vx) > 50 && onIce(sky, seed, f)) this.dust.push({ x: f.x - Math.sign(f.vx) * 6, y: f.y - 1, vx: -Math.sign(f.vx) * 0.6, vy: -0.9, life: 14, c: '#dff6ff' });
+    this.leaving = this.leaving.filter((o) => { o.x += 2.3; return ++o.age < 80; });
     for (const hit of hits) {
+      if (hit.kind === 'pen') { for (let i = 0; i < 7; i++) this.puff(hit.x + (Math.random() - 0.5) * 16, hit.y + Math.random() * 14, (Math.random() - 0.5) * 0.9, 1); continue; }
+      if (hit.kind === 'bolt') this.views[hit.to].zap = this.tick;
       if (hit.kind === 'group') { this.coins(hit.x, hit.y, 14); continue; }
       if (hit.kind === 'falcon') for (let i = 0; i < 20; i++) this.dust.push({ x: hit.x + (Math.random() - 0.5) * 16, y: hit.y - Math.random() * 14, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2.4, life: 30 + Math.random() * 20, c: ['#241c38', '#c02c40', '#f1f6ff'][i % 3] });
       this.flashes.push({ kind: 'burst', x: hit.x, y: hit.y, age: 0, power: hit.power });
@@ -239,10 +306,34 @@ export class Scene {
     for (const s of strikes) PLATFORMS.forEach((f, i) => { if (!broken[i] && !this.knocks.has(i) && touches(s, f)) this.knock(i, true); });
     for (const [i, k] of this.knocks) if (++k.age >= DIP.length) this.knocks.delete(i);
     this.watchProjectiles(projectiles, fighters);
+    this.vapour = this.vapour.filter((c) => { c.x += c.vx; c.vx *= 0.96; c.y -= 0.35; return ++c.age < 50; });
+    this.fumes = this.fumes.filter((c) => { c.y -= 0.42; c.x += Math.sin(c.age / 7 + c.way) * 0.35; return ++c.age < 62; });
     this.marks = this.marks.filter((m) => { m.y -= 0.5; return ++m.age < 40; });
     this.shards = this.shards.filter((s) => { s.x += s.vx; s.y += s.vy; s.vy += 0.16; return --s.life > 0; });
     this.flashes = this.flashes.filter((f) => ++f.age < (f.kind === 'hoop' ? 40 : 12));
     this.dust = this.dust.filter((d) => { d.x += d.vx; d.y += d.vy; d.vy += 0.07; return --d.life > 0; });
+  }
+
+  /** Sparks where lightning is about to land, what it throws up when it does, and smoke and embers from fires. */
+  private watchStorm(bolts: Bolt[], fires: Fire[]) {
+    this.flash *= 0.86;
+    const spark = (x: number, y: number, wide: number, tall: number, c: string) => this.dust.push({ x: x + (Math.random() - 0.5) * wide, y: y - Math.random() * tall, vx: (Math.random() - 0.5) * 1.6, vy: -0.6 - Math.random() * 1.2, life: 8 + Math.random() * 10, c });
+    for (const b of bolts) {
+      if (b.kind !== 'far' && b.age < LIGHTNING.warn && this.tick % 2) spark(b.x, b.y, 24, 30, Math.random() < 0.5 ? '#fff6b0' : '#c8b8ff');
+      if (b.age < LIGHTNING.warn || this.landed.has(b.id)) continue;
+      this.landed.add(b.id);
+      const near = b.kind !== 'far' && Math.abs(b.x - this.camX - this.w / 2) < this.w * 0.7;
+      this.flash = near ? 1 : 0.4;
+      if (b.kind === 'keeper') this.keeperGone = this.tick;
+      if (b.kind === 'far') continue;
+      this.flashes.push({ kind: 'burst', x: b.x, y: b.y - 8, age: 0, power: 0 }, { kind: 'wave', x: b.x, y: b.y, age: 0, power: 0 });
+      for (let i = 0; i < 26; i++) spark(b.x, b.y, 30, 24, ['#ffffff', '#fff6b0', '#c8b8ff', '#f0a048'][i & 3]);
+      this.kick(b.x, b.y, 14, 5);
+    }
+    for (const f of fires) {
+      if (this.tick % 5 === 0) this.dust.push({ x: f.x + (Math.random() - 0.5) * f.half * 2, y: f.y - 10 - Math.random() * 20, vx: (Math.random() - 0.5) * 0.6, vy: -1.4 - Math.random(), life: 22 + Math.random() * 16, c: ['#ffe59a', '#f0a048', '#e87e34'][this.tick % 3] });
+      if (this.tick % 11 === 0) this.puff(f.x + (Math.random() - 0.5) * 16, f.y - 34 - Math.random() * 12, (Math.random() - 0.3) * 0.5, 2);
+    }
   }
 
   /** Puffs and pieces where a projectile ended. */
@@ -250,6 +341,7 @@ export class Scene {
     for (const [id, o] of this.flying) if (!now.some((n) => n.id === id)) {
       this.flying.delete(id);
       if (o.kind === 'huh') this.kick(o.x, o.y, 14, 3);
+      else if (o.kind === 'snow') { this.kick(o.x, o.y, 16, 3.4); this.chips(o.x, o.y, 6); }
       else if (fighters[o.by]?.hatless && !fighters[o.by].gone) {
         const img = this.effects.hat[0];
         for (let sy = 0; sy < img.height; sy += SHARD) for (let sx = 0; sx < img.width; sx += SHARD) this.shards.push({ img, sx, sy, x: o.x - 9 + sx, y: o.y - 5 + sy, vx: (Math.random() - 0.5) * 3, vy: -1 - Math.random() * 2, life: 45 });
@@ -283,6 +375,12 @@ export class Scene {
     for (let i = 0; i < n; i++) this.dust.push({ x: x + (Math.random() - 0.5) * 12, y, vx: (Math.random() - 0.5) * 2.6, vy: -1 - Math.random() * 2.2, life: 26 + Math.random() * 14, c: i % 3 ? '#f5bd3f' : '#ffe59a' });
   }
 
+  private puff(x: number, y: number, vx: number, big = 0) { this.vapour.push({ x, y, vx, age: 0, big }); }
+
+  private chips(x: number, y: number, n: number) {
+    for (let i = 0; i < n; i++) this.dust.push({ x: x + (Math.random() - 0.5) * 14, y: y + (Math.random() - 0.5) * 20, vx: (Math.random() - 0.5) * 3.4, vy: -0.5 - Math.random() * 2, life: 24 + Math.random() * 16, c: ['#f4fdff', '#98d6f0', '#4a8bc4'][i % 3] });
+  }
+
   /** Smoke for a rhino coming and going, dust under its feet, and coins round a group buy. */
   private specials(p: Player, v: View) {
     if (p.action === 'slam' && v.action !== 'slam') {
@@ -292,6 +390,24 @@ export class Scene {
     }
     if (!p.rhino !== !v.rhino || !p.hoops !== !v.hoops) { this.kick(p.x, p.y - 6, 16, 4); this.kick(p.x, p.y - 18, 12, 3); this.flashes.push({ kind: 'burst', x: p.x, y: p.y - 14, age: 0, power: 0 }); }
     if (p.rhino && p.grounded && Math.abs(p.vx) > 60 && this.tick % 3 === 0) this.kick(p.x - p.facing * 8, p.y, 3, 3, -p.facing * 0.9);
+    if (!p.pen !== !v.pen && !p.gone) for (let i = 0; i < 6; i++) this.puff(p.x, p.y - 6 - i * 4, (Math.random() - 0.5) * 1.4, 1);
+    if (p.pen && this.tick % 4 === 0) this.puff(p.x - p.facing * 9, p.y - 8 - Math.random() * 14, -p.vx * 0.002);
+    // breathed out in front, twice a second
+    if (p.puff && this.tick % 30 < 9 && this.tick % 3 === 0) this.puff(p.x + p.facing * 13, p.y - 20 - (p.hoops ? 13 : 0), p.facing * (0.5 + Math.random() * 0.5));
+    v.pen = p.pen;
+    if (p.burning && this.tick % 2) this.dust.push({ x: p.x + (Math.random() - 0.5) * 16, y: p.y - 8 - Math.random() * 22, vx: (Math.random() - 0.5) * 0.6, vy: -1.2 - Math.random(), life: 14 + Math.random() * 14, c: ['#ffe59a', '#f0a048', '#e87e34'][Math.floor(Math.random() * 3)] });
+    if (v.burning && p.gone && !v.gone) {
+      // gone up in smoke
+      for (let i = 0; i < 9; i++) this.puff(v.x + (Math.random() - 0.5) * 16, v.y - Math.random() * 24, (Math.random() - 0.5) * 1.2, 2);
+      for (let i = 0; i < 18; i++) this.dust.push({ x: v.x + (Math.random() - 0.5) * 14, y: v.y - Math.random() * 22, vx: (Math.random() - 0.5) * 1.6, vy: -Math.random() * 1.5, life: 24 + Math.random() * 16, c: i % 3 ? '#453f5c' : '#e87e34' });
+    }
+    if (stinks(p) && !p.gone && !p.frozen && this.tick % 6 === 0) this.fumes.push({ x: p.x - p.facing * 7 + (Math.random() - 0.5) * 12, y: p.y - 7 - Math.random() * 9, age: 0, way: Math.random() * 6 });
+    if (!p.frozen !== !v.frozen) this.chips(v.x, v.y - 16, p.frozen ? 12 : 26);
+    v.frozen = p.frozen;
+    if (v.search && !p.search && !p.gone) this.leaving.push({ x: p.x + 15, y: p.y, age: 0 });
+    v.search = p.search;
+    if (p.boost && !p.gone && this.tick % 26 === 0) this.marks.push({ x: p.x - p.facing * 7 + (Math.random() - 0.5) * 14, y: p.y - 4, age: 12, good: 'jump' });
+    if (p.ghost && !p.gone && this.tick % 7 === 0) this.dust.push({ x: p.x + (Math.random() - 0.5) * 16, y: p.y - Math.random() * 22, vx: 0, vy: -0.9, life: 22, c: Math.random() < 0.5 ? '#c4d2fa' : '#8f9ae0' });
     if (p.debt && !p.gone && this.tick % 22 === 0) this.coins(p.x, p.y - 12, 1);
     if (p.gone && !v.gone && v.minWin) {
       this.flashes.push({ kind: 'burst', x: v.x, y: v.y - 14, age: 0, power: 1 });
@@ -323,7 +439,7 @@ export class Scene {
       if (this.tick % every === 0) drop(p.x - p.facing * 3 + (Math.random() - 0.5) * 8, p.y - 10 - Math.random() * 8, -p.vx * 0.003, 0.2, Math.random() < 0.6 ? '#d0413c' : '#96283a', 24);
       if (p.still > 10 && this.tick % 9 === 0) this.marks.push({ x: p.x + (Math.random() - 0.5) * 24, y: p.y - 4 - Math.random() * 14, age: 0 });
     }
-    Object.assign(v, { bald: p.bald, gone: p.gone > 0, bleed: p.bleed, x: p.x, y: p.y });
+    Object.assign(v, { burning: p.burning, bald: p.bald, gone: p.gone > 0, bleed: p.bleed, x: p.x, y: p.y });
   }
 
   /** Scarf and snow for one fighter. */
@@ -336,6 +452,7 @@ export class Scene {
       if (v.dropping) this.flashes.push({ kind: 'wave', x: p.x, y: p.y, age: 0, power: 0 });
     }
     v.dropping = p.dropping;
+    if (onFire(p.streak) && this.tick % 4 === 0) this.dust.push({ x: p.x + (Math.random() - 0.5) * 18, y: p.y - 6 - Math.random() * 20, vx: (Math.random() - 0.5) * 0.5 - p.vx / 400, vy: -0.9 - Math.random() * 0.7, life: 18 + Math.random() * 14, c: ['#ffe59a', '#f0a048', '#e87e34'][Math.floor(Math.random() * 3)] });
     // scarf: each point trails the one before it
     const neck = { x: p.x - p.facing * 5, y: p.y - 18 };
     v.tail.forEach((t, i) => {
@@ -351,6 +468,7 @@ export class Scene {
       this.kick(p.x - 14, p.y, 10, 3, -0.8); this.kick(p.x + 14, p.y, 10, 3, 0.8);
     } else if (p.grounded && !v.wasGrounded) this.kick(p.x, p.y, 9, 2);
     else if (p.grounded && p.dash) this.kick(p.x, p.y, 2, 2, -p.facing * 0.6);
+    else if (p.grounded && !p.held.left && !p.held.right && Math.abs(p.vx) > 40 && this.tick % 3 === 0) this.kick(p.x + Math.sign(p.vx) * 5, p.y, 1, 1.4, Math.sign(p.vx) * 0.5);   // sliding to a stop
     else if (p.grounded && Math.abs(p.vx) > 90 && this.tick % 7 === 0) this.kick(p.x, p.y, 2, 1);
     v.wasGrounded = p.grounded; v.action = p.action;
   }
@@ -359,7 +477,7 @@ export class Scene {
     const { fighters } = world, p = fighters[this.me];
     this.shown = fighters;
     const { w, h } = this, cx = Math.round(this.camX), cy = Math.round(this.camY);
-    const mid = this.camX + w / 2, mood = moodAt(mid), t = this.tick;
+    const mid = this.camX + w / 2, mood = moodAt(mid, world.sky), t = this.tick;
     const lift = this.camY + h - FLOOR - gentleGround(mid); // how far above the usual view we are
     const baseline = (f: number, rise: number) => Math.round(h - FLOOR - rise - lift * f);
     const offset = (f: number) => Math.round(w / 2 - mid * f);
@@ -374,7 +492,8 @@ export class Scene {
       work.globalAlpha = 1; work.globalCompositeOperation = 'source-over';
       out.drawImage(wc, 0, 0); work.clearRect(0, 0, w, h);
     };
-    const dark = mood.lamps ** 2;
+    for (const b of world.storm.bolts) if (b.kind === 'far') this.paintBolt(out, b, Math.round(w / 2 + (b.x - mid) * 0.5), Math.round(h * 0.52), 1);
+    const dark = Math.max(mood.stars, mood.gloom, clamp((mood.lamps - 0.55) * 1.6));
 
     // Clouds
     const cloudY = baseline(0.05, 60), span = w + 340;
@@ -405,6 +524,7 @@ export class Scene {
     out.globalAlpha = 1;
 
     // The street itself: painted in daylight, then tinted to the hour
+    this.shops.forEach((o, i) => { o.on.s = (o.raid ? o.police : o.usual)[shopLook(world.seed, i)]; });
     const inView = this.solid.map((s) => ({ s: s.s, cool: s.cool, x: Math.round(s.x - s.s.ox - cx), y: s.y - s.s.oy - cy }))
       .filter((o) => o.x < w + 60 && o.x > -o.s.img.width - 60);
     // Scenery is faded back a step; the ground and platforms keep full colour
@@ -413,19 +533,20 @@ export class Scene {
     work.fillStyle = css(mood.haze); work.fillRect(0, 0, w, h);
     work.globalAlpha = 1; work.globalCompositeOperation = 'destination-over';
     for (let i = Math.max(0, Math.floor(cx / CHUNK)); i * CHUNK < cx + w && i < this.ground.length; i++) work.drawImage(this.ground[i], i * CHUNK - cx, GROUND_TOP - cy);
+    if (world.sky.weather === 'snow') { work.globalCompositeOperation = 'source-over'; for (const o of this.iceSheets(world.seed)) if (o.x < cx + w && o.x + o.img.width > cx) work.drawImage(o.img, o.x - cx, o.y - cy); work.globalCompositeOperation = 'destination-over'; }
     for (const o of inView) if (o.s.smoke) this.paintSmoke(work, o.x + o.s.ox + o.s.smoke.x, o.y + o.s.oy + o.s.smoke.y, t + o.s.img.width * 7);
     work.globalCompositeOperation = 'source-over';
     this.planks.forEach((b, i) => {
       if (b.x - cx >= w || b.x + b.img.width <= cx) return;
       const back = world.platforms.broken[i], k = this.knocks.get(i);
-      if (back > 60) return;
+      if (back > 60 || back < 0) return;
       // a broken piece shimmers for a second before it is solid again
       if (back) work.globalAlpha = (t >> 2) & 1 ? 0.5 : 0.25;
       work.drawImage(b.cracked[world.platforms.damage[i] - 1] ?? b.img, b.x - cx, b.y - cy + (k ? (k.hard ? DIP[k.age] : Math.sign(DIP[k.age])) : 0));
       work.globalAlpha = 1;
     });
     for (const s of this.shards) work.drawImage(s.img, s.sx, s.sy, SHARD, SHARD, Math.round(s.x) - cx, Math.round(s.y) - cy, SHARD, SHARD);
-    for (const f of fighters) if (!f.gone) this.paintShadow(work, f, cx, cy, world.platforms.broken);
+    for (const f of fighters) if (!f.gone && !(hud.finale && f.y < groundAt(f.x))) this.paintShadow(work, f, cx, cy, world.platforms.broken);
     this.tint(work, this.lit.g, mood.ambient);
     out.drawImage(this.lit.c, 0, 0);
     work.clearRect(0, 0, w, h);
@@ -443,16 +564,72 @@ export class Scene {
     }
     out.globalCompositeOperation = 'source-over'; out.globalAlpha = 1;
 
+    for (const f of world.storm.fires) this.paintBlaze(out, f, cx, cy);
+
+    // Shopkeepers, to one side of a lit room, and pleased when someone stops
+    SHOPS.forEach(({ sells }, i) => {
+      const s = spotOf(world.seed, i), shut = world.shut[i];
+      const x = Math.round(s.x + s.w / 2) - 14 - cx;
+      if (x < -60 || x > w + 60) return;
+      if (world.storm.lost.includes(i)) {
+        // nobody left: ashes on the counter, the shutter half down, and for a moment their ghost
+        const mx = Math.round(s.x + s.w / 2) - cx, top = s.y - cy - 38, age = t - this.keeperGone;
+        out.drawImage(this.shutters[sells], 0, 18, 52, 20, mx - 26, top, 52, 20);
+        out.globalCompositeOperation = 'multiply'; out.fillStyle = css(mix(0xffffff, mood.ambient, 0.8)); out.fillRect(mx - 26, top, 52, 20); out.globalCompositeOperation = 'source-over';
+        out.drawImage(this.ash, mx - 13, s.y - cy - 15); drawText(out, 'R.I.P.', mx, top + 6);
+        if (world.storm.bolts.some((b) => b.kind === 'keeper' && b.at === i) || age < 150) if (age > 20 && age < 150) { out.globalAlpha = clamp((150 - age) / 60) * 0.85; out.drawImage(this.spirit, mx - 9 + Math.round(Math.sin(age / 11) * 5), s.y - cy - 24 - Math.round(age * 0.5)); out.globalAlpha = 1; }
+        return;
+      }
+      const raid = this.shops[i].raid, busy = fighters.some((f) => shopAt(f, world.seed) === i && !f.denied.includes(i)), no = this.shops[i].refuse, since = no ? t - no.at : 999, angry = since < 85, held = fighters.find((f) => f.evict && f.served[f.served.length - 1] === i);
+      // a shove out of the door, then a shout after them
+      const pose = since < 12 ? 'punch' : raid || angry ? 'shout' : busy ? 'cheer' : 'idle', near = (held?.x ?? (angry ? no!.x - 20 : fighters[this.me].x)) < s.x + s.w / 2 ? 'left' : 'right';
+      if (held || angry) this.shouts.push({ img: held || since < 40 ? this.effects.stink.pew : this.effects.stink.out, x: x + (near === 'left' ? 16 : -16), y: s.y - cy - 34 });
+      out.drawImage(playerArt(raid ? 'Officer' : 'Keeper')[pose][pose === 'punch' ? 1 : Math.floor(t / (busy || angry ? 12 : 26)) % FRAMES[pose]][near], x - (PLAYER_W >> 1), s.y - cy - PLAYER_FOOT);
+      // what is left of the wait, on the sign, where everyone can see it
+      const count = () => { if (shut) drawText(out, String(Math.ceil(shut / 60)), Math.round(s.x + s.w / 2) - cx, s.y - cy - 44 - Math.round(shopSpec(sells, shopLook(world.seed, i)).roof * 0.36) - 10, 3); };
+      if (!raid && shut) {
+        // the shutter rolls down after a sale, and up again just before opening
+        const down = Math.round(38 * clamp(Math.min((SHUT - shut) / 14, shut / 14))), left = Math.round(s.x + s.w / 2) - 26 - cx, top = s.y - cy - 38;
+        if (down) {
+          out.drawImage(this.shutters[sells], 0, 38 - down, 52, down, left, top, 52, down);
+          out.globalCompositeOperation = 'multiply'; out.fillStyle = css(mix(0xffffff, mood.ambient, 0.8)); out.fillRect(left, top, 52, down); out.globalCompositeOperation = 'source-over';
+        }
+        if (down === 38) drawText(out, 'Closed', left + 26, top + 2);
+      }
+      count();
+      if (!raid) return;
+      // red and blue in turn, on the awning
+      const mx = Math.round(s.x + s.w / 2) - cx, y = s.y - cy - 47, red = (t >> 3) & 1;
+      for (const [side, on, c] of [[-1, red, '#ff5a4a'], [1, !red, '#5c9cff']] as const) {
+        const lx = mx + side * 30;
+        if (on) for (const [q, a] of [[26, 0.12], [17, 0.18], [9, 0.3]]) { out.globalAlpha = a; out.fillStyle = c; for (let j = -q; j <= q; j++) { const n = Math.floor(Math.sqrt(q * q - j * j)); out.fillRect(lx - n, y + 3 + j, n * 2 + 1, 1); } }
+        out.globalAlpha = 1; out.fillStyle = css(OUTLINE); out.fillRect(lx - 5, y - 1, 11, 9);
+        out.fillStyle = on ? c : side < 0 ? '#8a3040' : '#2f54b0'; out.fillRect(lx - 4, y, 9, 7);
+        if (on) { out.fillStyle = '#ffffff'; out.fillRect(lx - 3, y + 1, 3, 2); }
+      }
+      if (!held && !angry) drawText(out, 'Police', mx, y, 1, '#cfe0ff');
+    });
+
     // your own racer goes on top
     const light = mix(0xffffff, mood.ambient, 0.5);
     const draw = (f: Player, i: number) => { if (!f.gone) this.paintPlayer(out, f, this.views[i] ??= newView(f), cx, cy, light); };
-    fighters.forEach((f, i) => { if (i !== this.me) draw(f, i); });
-    draw(p, this.me);
+    if (hud.finale) this.paintEntry(out, hud.finale, cx, cy, draw);
+    else { fighters.forEach((f, i) => { if (i !== this.me) draw(f, i); }); draw(p, this.me); }
+    for (const f of world.storm.fires) this.paintFlames(out, f, cx, cy);
+    for (const b of world.storm.bolts) if (b.kind !== 'far') this.paintBolt(out, b, Math.round(b.x) - cx, Math.round(b.y) - cy, 3);
+    for (const f of fighters) if (f.search && !f.gone) this.paintPatrol(out, f, cx, cy);
+    for (const o of this.leaving) { if (o.age > 60 && o.age & 2) continue; this.paintOfficer(out, 'run', Math.floor(o.age / 5), 'right', o.x, o.y, cx, cy); }
+    for (const c of this.fumes) { const d = this.effects.stink.fumes[Math.min(2, c.age >> 4)]; out.globalAlpha = clamp((62 - c.age) / 40) * 0.8; out.drawImage(d, Math.round(c.x - cx - d.width / 2), Math.round(c.y - cy - d.height / 2)); }
+    out.globalAlpha = 1;
     this.paintFlashes(out, cx, cy);
+    for (const { img, x, y } of this.shouts) out.drawImage(img, x - (img.width >> 1), y - img.height);
+    this.shouts = [];
+    for (const c of this.vapour) { const d = this.smoke[Math.min(4, (c.age >> 4) + c.big)]; out.globalAlpha = clamp((50 - c.age) / 40) * 0.5; out.drawImage(d, Math.round(c.x - cx - d.width / 2), Math.round(c.y - cy - d.height / 2)); }
+    out.globalAlpha = 1;
     out.fillStyle = css(mix(0xffffff, mood.ambient, 0.6));
     const snow = out.fillStyle;
     for (const d of this.dust) { out.fillStyle = d.c ?? snow; out.fillRect(Math.round(d.x - cx), Math.round(d.y - cy), d.life > 14 ? 2 : 1, d.life > 14 ? 2 : 1); }
-    for (const m of this.marks) { out.globalAlpha = clamp((40 - m.age) / 16); out.drawImage(this.effects.plus, Math.round(m.x) - cx - 3, Math.round(m.y) - cy - 3); }
+    for (const m of this.marks) { out.globalAlpha = clamp((40 - m.age) / 16); const img = m.good ? this.effects.goods[m.good] : this.effects.plus; out.drawImage(img, Math.round(m.x) - cx - (img.width >> 1), Math.round(m.y) - cy - (img.height >> 1)); }
     out.globalAlpha = 1;
     for (const o of world.projectiles) this.paintProjectile(out, o, cx, cy);
 
@@ -465,9 +642,36 @@ export class Scene {
     out.drawImage(this.lit.c, 0, 0);
     work.clearRect(0, 0, w, h);
 
-    this.paintSnowfall(out, mid, t);
+    if (hud.choosing || world.sky.weather === 'clear' || world.sky.weather === 'snow') this.paintSnowfall(out, mid, t, world.sky.weather === 'snow');
+    else this.paintRain(out, mid, t, world.sky.weather === 'storm', cy);
+    if (this.flash > 0.03) { out.globalAlpha = this.flash * 0.42; out.fillStyle = '#eceaff'; out.fillRect(0, 0, w, h); out.globalAlpha = 1; }
     for (const f of world.falcons) this.paintFalcon(out, f, fighters[f.to], cx, cy);
-    if (hud.choosing) this.paintSelect(out, p, hud); else { this.paintHud(out, p, hud); if (!p.finished) this.paintReels(out, fighters); }
+    if (p.haze && !hud.choosing) this.paintHaze(out, p.haze);
+    if (hud.choosing) this.paintSelect(out, p, hud); else { this.paintHud(out, p, hud, world); if (!p.finished) this.paintReels(out, fighters); }
+  }
+
+  /**
+   * After the pen: this screen sways and swims. Made of whole-pixel copies laid over each other, so the pixels stay square.
+   * It comes on and wears off gently, and the text on top stays readable.
+   */
+  private paintHaze(out: CanvasRenderingContext2D, left: number) {
+    const { w, h, tick: t } = this, { c, g } = this.blur, amount = Math.min(1, (PEN.haze - left) / 40, left / 90);
+    const copy = () => { g.globalCompositeOperation = 'copy'; g.drawImage(out.canvas, 0, 0); };
+    copy();
+    for (let y = 0; y < h; y += 2) {
+      const dx = Math.round((Math.sin(t / 34 + y / 24) * 2.6 + Math.sin(t / 21 - y / 11) * 0.8) * amount);
+      if (dx) out.drawImage(c, 0, y, w, 2, dx, y, w, 2);
+    }
+    copy();
+    // each copy counts equally in the average
+    const r = (1.5 + Math.sin(t / 45) * 0.5) * amount;
+    [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 1], [-2, -1], [-1, 2], [1, -2]].forEach(([x, y], i) => {
+      out.globalAlpha = 1 / (i + 2); out.drawImage(c, Math.round(x * r), Math.round(y * r));
+    });
+    // one last ghost, drifting further off
+    out.globalAlpha = 0.22 * amount; out.drawImage(c, Math.round(Math.sin(t / 52) * 11 * amount), Math.round(Math.cos(t / 40) * 4 * amount));
+    out.globalAlpha = 0.13 * amount; out.fillStyle = Math.sin(t / 60) > 0 ? '#86c264' : '#b46cff'; out.fillRect(0, 0, w, h);
+    out.globalAlpha = 1;
   }
 
   /** Multiply src by a colour without touching its transparent parts. */
@@ -519,7 +723,13 @@ export class Scene {
       }
       out.globalCompositeOperation = 'source-over';
     }
-    const moon = clamp((m.stars - 0.3) / 0.7);
+    if (m.sun > 0.02) {
+      // going down behind the hills
+      const x = Math.round(w * 0.24), y = Math.round(h * 0.25);
+      for (const [r, a] of [[62, 0.1], [46, 0.14], [32, 0.24]]) { out.globalAlpha = m.sun * a; out.fillStyle = '#ffd08a'; disc(out, x, y, r); }
+      out.globalAlpha = m.sun; out.fillStyle = '#ffdf9a'; disc(out, x, y, 21); out.fillStyle = '#fff2c8'; disc(out, x - 2, y - 2, 16);
+    }
+    const { moon } = m;
     if (moon > 0) {
       const x = Math.round(w * 0.8), y = Math.round(44 + (1 - moon) * 60);
       out.globalAlpha = moon * 0.12; out.fillStyle = '#cfe0ff'; disc(out, x, y, 24); disc(out, x, y, 18);
@@ -580,6 +790,12 @@ export class Scene {
       out.fillStyle = css(SNOW[0]);
       for (const [d, n] of [[-3, 9], [1, 13], [5, 7]]) out.fillRect(way > 0 ? x - 11 - n : x + 11, y + d, n, 1);
       out.drawImage(img, x - (img.width >> 1), y - (img.height >> 1));
+      return;
+    }
+    if (o.kind === 'snow') {
+      out.fillStyle = css(SNOW[0]);
+      for (let k = 1; k <= 4; k++) out.fillRect(x - o.dir * (6 + k * 5), y - 2 + ((k * 5 + o.age) % 5), k < 3 ? 2 : 1, k < 3 ? 2 : 1);
+      const img = this.effects.snowball[Math.floor(o.age / 5) & 1]; out.drawImage(img, x - 6, y - 6);
       return;
     }
     // sound rings trailing behind the word
@@ -645,9 +861,9 @@ export class Scene {
   }
 
   /** For testing: blue where fighters can be hit, red where attacks land, green for what can be broken. */
-  private paintBoxes(out: CanvasRenderingContext2D, { fighters, strikes, projectiles, platforms: { broken } }: World, cx: number, cy: number) {
+  private paintBoxes(out: CanvasRenderingContext2D, { fighters, strikes, projectiles, storm, platforms: { broken } }: World, cx: number, cy: number) {
     const ice = PLATFORMS.flatMap((f, i) => (breakable(f) && !broken[i] ? platformBoxes(f) : []));
-    const all = [...ice.map((box) => ({ box, c: '#2fe0a0' })), ...fighters.filter((f) => !f.gone).map((f) => ({ box: hurtBox(f), c: f.guard ? '#9a6cc8' : '#4aa8ff' })), ...strikes.map(({ box }) => ({ box, c: '#ff3b3b' })), ...projectiles.map((o) => ({ box: projectileBox(o), c: '#ff3b3b' }))];
+    const all = [...ice.map((box) => ({ box, c: '#2fe0a0' })), ...fighters.filter((f) => !f.gone).map((f) => ({ box: hurtBox(f), c: f.guard ? '#9a6cc8' : '#4aa8ff' })), ...strikes.map(({ box }) => ({ box, c: '#ff3b3b' })), ...projectiles.map((o) => ({ box: projectileBox(o), c: '#ff3b3b' })), ...storm.fires.map((f) => ({ box: fireBox(f), c: '#ff3b3b' }))];
     for (const { box: b, c } of all) {
       const x = Math.round(b.x) - cx, y = Math.round(b.y) - cy;
       out.fillStyle = c; out.globalAlpha = 0.3; out.fillRect(x, y, b.w, b.h); out.globalAlpha = 1;
@@ -656,14 +872,16 @@ export class Scene {
   }
 
   private paintPlayer(out: CanvasRenderingContext2D, p: Player, view: View, cx: number, cy: number, light: number) {
-    if (p.slow || p.debt) light = mix(light, 0x86b8ff, 0.55);   // chilled while slowed
+    if (p.slow || p.debt || p.frozen) light = mix(light, 0x86b8ff, p.frozen ? 0.25 : 0.55);   // chilled while slowed
+    if (p.mellow) light = mix(light, 0xa4dc9c, 0.45);
+    if (p.burning) light = mix(light, 0x8a4030, 0.7);   // charred
     const { effects } = this, px = Math.round(p.x) - cx, py = Math.round(p.y) - cy;
     const kind = ULTS[p.character]?.kind, timing = kind && ULT_FRAMES[kind];
     // flickers while changing, and again just before changing back
     const rhino = kind === 'rhino' && p.action === 'ult' && !p.rhino ? (p.actionFrame >> 2) & 1 : p.rhino && p.rhino < 45 ? (this.tick >> 2) & 1 : p.rhino;
     const hoops = kind === 'hoops' && p.action === 'ult' && !p.hoops ? (p.actionFrame >> 2) & 1 : p.hoops && p.hoops < 45 && p.action !== 'dunk' && p.action !== 'slam' ? (this.tick >> 2) & 1 : p.hoops;
     const pulling = p.spin >= SPIN.time - SPIN.pull;   // drawn in, and still at the lever
-    const pose: Pose = p.finished ? 'cheer' : p.stun ? 'hurt' : p.action === 'ult' ? (kind === 'hoops' ? 'cheer' : kind === 'huh' || kind === 'rhino' || kind === 'falcons' ? 'shout' : kind !== 'slots' || (p.actionFrame > 6 && p.actionFrame < 26) ? 'punch' : 'idle') : pulling ? (p.spin > SPIN.time - 26 && p.spin < SPIN.time - 6 ? 'punch' : 'idle') : p.action === 'dunk' ? 'smash' : p.action === 'slam' ? 'land' : p.action !== 'none' ? p.action : p.dash ? 'dash' : !p.grounded ? (p.vy < 40 ? 'rise' : 'fall') : Math.abs(p.vx) > 12 ? 'run' : 'idle';
+    const pose: Pose = p.flying ? (p.vx ? 'dash' : 'rise') : p.burning && p.grounded && Math.abs(p.vx) < 12 ? 'cheer' : p.finished || p.search ? 'cheer' : p.stun || p.frozen ? 'hurt' : p.action === 'throw' ? 'punch' : p.action === 'ult' ? (kind === 'pen' ? (Math.abs(p.vx) > 12 ? 'run' : 'idle') : kind === 'hoops' ? 'cheer' : kind === 'huh' || kind === 'rhino' || kind === 'falcons' ? 'shout' : kind !== 'slots' || (p.actionFrame > 6 && p.actionFrame < 26) ? 'punch' : 'idle') : pulling ? (p.spin > SPIN.time - 26 && p.spin < SPIN.time - 6 ? 'punch' : 'idle') : p.action === 'dunk' ? 'smash' : p.action === 'slam' ? 'land' : p.action !== 'none' ? p.action : p.dash ? 'dash' : !p.grounded ? (p.vy < 40 ? 'rise' : 'fall') : Math.abs(p.vx) > 12 ? 'run' : 'idle';
     const rate = pose === 'run' ? (p.rhino ? 3 : 5) : pose === 'cheer' ? 12 : 22;
     const atSlots = pulling || (kind === 'slots' && p.action === 'ult');
     const at = atSlots && pose === 'punch' ? 1 : p.action === 'ult' && timing && (pose === 'punch' || pose === 'shout')
@@ -696,11 +914,22 @@ export class Scene {
     if (p.stun) this.paintStars(out, px, py - tall, false);
     this.paintCoins(out, p, px, py, false);
 
+    if (p.burning) out.drawImage(effects.blaze[(this.tick >> 1) % 6], px - 17, py - 40);
+    if (onFire(p.streak) && !p.frozen) { const big = hoops || rhino, img = (big ? effects.bigBlaze : effects.blaze)[(this.tick >> 2) % 6]; out.drawImage(img, px - (img.width >> 1), py - img.height + 3); }
     const g = this.body.g;
     g.globalCompositeOperation = 'copy'; g.drawImage(art, 0, 0);
     g.globalCompositeOperation = 'multiply'; g.fillStyle = css(light); g.fillRect(0, 0, art.width, art.height);
     g.globalCompositeOperation = 'destination-in'; g.drawImage(art, 0, 0);
+    // lit up from inside
+    if (this.tick - view.zap < 26 && (this.tick >> 2) & 1) { g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.8; g.fillStyle = '#fff6b0'; g.fillRect(0, 0, art.width, art.height); g.globalAlpha = 1; }
+    if (p.ghost && p.dash) {
+      // gone thin, with paler copies left behind
+      g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.5; g.fillStyle = '#7f86e8'; g.fillRect(0, 0, art.width, art.height); g.globalAlpha = 1;
+      for (const n of [3, 2, 1]) { out.globalAlpha = 0.62 - n * 0.14; out.drawImage(this.body.c, px - (art.width >> 1) - p.facing * n * 11, py - (hoops ? STAR.foot : PLAYER_FOOT) + 1); }
+      out.globalAlpha = 0.8;
+    }
     out.drawImage(this.body.c, px - (art.width >> 1), py - (hoops ? STAR.foot : PLAYER_FOOT) + 1);
+    out.globalAlpha = 1;
 
     if (pose === 'punch' && at === 1 && p.action === 'punch') out.drawImage(effects.swoosh[p.power][p.facing > 0 ? 'right' : 'left'], p.facing > 0 ? px + 11 + reach : px - 27 - reach, py - (hoops ? 30 : 23));
     if (kind === 'scissors' && p.action === 'ult') {
@@ -713,6 +942,13 @@ export class Scene {
       const f = p.frame % HOOPS.dribble, fist = FIST.punch[pose === 'punch' ? at : 0], held: Partial<Record<Pose, [number, number]>> = { rise: [12, 34], fall: [15, 34], cheer: [0, 50], charge: [-12, 21], punch: [fist[0] * grown + 4, fist[1] * grown], dash: [-10, 14], hurt: [14, 30], smash: [10, 52], land: [15, 9] };
       const [ahead, up] = held[pose] ?? [17, 7 + Math.round(12 * Math.abs(Math.cos((f / HOOPS.dribble) * Math.PI)))];
       out.drawImage(effects.ball[(this.tick >> 3) & 1], Math.round(px + ahead * p.facing) - 7, Math.round(py - up) - 7);
+    }
+    if ((p.puff || p.pen || (kind === 'pen' && p.action === 'ult')) && !p.stun) {
+      // the pen, in the corner of the mouth: pink band, tip lit on each draw
+      const f = p.facing, lean = pose === 'run' || pose === 'charge' ? 2 : pose === 'dash' ? 5 : 0, x = px + (6 + lean) * f, y = py - 20 - tall, on = p.action === 'ult' || (p.puff ? this.tick % 30 >= 12 : (this.tick >> 4) & 1);
+      const bar = (from: number, n: number, dy: number, high: number, c: string) => { out.fillStyle = c; out.fillRect(f > 0 ? x + from : x - from - n + 1, y + dy, n, high); };
+      bar(0, 11, -1, 4, css(OUTLINE)); bar(0, 2, 0, 2, '#d8e4fa'); bar(2, 5, 0, 2, '#5b4a78'); bar(4, 1, 0, 2, '#ff8ab4'); bar(7, 3, 0, 2, on ? '#9df07a' : '#3c6e40');
+      if (on) bar(8, 1, 0, 1, '#ffffff');
     }
     const power = fistPower(p);
     if (power && (pose === 'charge' || pose === 'punch')) {
@@ -735,6 +971,16 @@ export class Scene {
       const x = p.facing > 0 ? px - 14 - reach - n : px + 14 + reach, off = (DASH.frames - p.dash) * p.facing;
       out.fillStyle = css(SNOW[0]); out.fillRect(x - off, py - Math.round(y * grown), n, 1); out.fillStyle = css(SNOW[4]); out.fillRect(x - off, py - Math.round(y * grown) + 1, n - 4, 1);
     }
+    if (p.snow && !p.snowWait && !hoops && !rhino && !p.stun && !p.frozen && (pose === 'idle' || pose === 'run')) {
+      // one ready in the hand
+      const x = px + (pose === 'run' ? 9 : 7) * p.facing - 2, y = py - 13;
+      out.fillStyle = '#3a66a2'; out.fillRect(x - 1, y, 7, 5); out.fillRect(x, y - 1, 5, 7); out.fillStyle = '#d8e4fa'; out.fillRect(x, y, 5, 5); out.fillStyle = '#ffffff'; out.fillRect(x, y, 3, 3);
+    }
+    if (p.frozen) {
+      // shivers just before it breaks
+      const img = effects.ice[hoops ? 'big' : 'small'], shake = p.frozen < 40 ? ((this.tick >> 1) & 1) * 2 - 1 : 0;
+      out.drawImage(img, px - (img.width >> 1) + shake, py - img.height + 3);
+    }
     if (p.stun) this.paintStars(out, px, py - tall, true);
     this.paintCoins(out, p, px, py, true);
     if (p.shield) this.paintShield(out, p, px, py);
@@ -747,6 +993,12 @@ export class Scene {
       const { time } = DEBT[p.owed], y = py - tall - (p.stun || p.confused ? 60 : 46) - (p.bleed ? 8 : 0);
       out.fillStyle = css(OUTLINE); out.fillRect(px - 11, y - 1, 22, 4);
       out.fillStyle = p.owed === SYMBOLS ? ((this.tick >> 3) & 1 ? '#ff8a78' : '#d0413c') : '#f5bd3f'; out.fillRect(px - 10, y, Math.ceil((p.debt / time) * 20), 2);
+    }
+    if (p.burning) { const img = effects.embers[(this.tick >> 1) % 6]; out.drawImage(img, 6, 0, 20, 17, px - 10, py - 15, 20, 17); }
+    if (stinks(p)) this.paintFlies(out, px - p.facing * 5, py - 11, p.x & 7);
+    if (p.browse) {
+      const y = py - 42 - tall;
+      out.fillStyle = css(OUTLINE); out.fillRect(px - 11, y - 1, 22, 4); out.fillStyle = '#7be05c'; out.fillRect(px - 10, y, Math.ceil((p.browse / SERVE) * 20), 2);
     }
     if (p.bleed) {
       // time left in red, and how close standing still is to healing in green
@@ -790,7 +1042,7 @@ export class Scene {
     const u = ULTS[p.character];
     if (!u) return;
     // while a long one is going, the bar shows what is left of it
-    const busy = p.rhino / RHINO.time || p.hoops / HOOPS.time || (p.buys && p.buyTime / BUY.time);
+    const busy = p.rhino / RHINO.time || p.hoops / HOOPS.time || p.pen / PEN.time || (p.buys && p.buyTime / BUY.time);
     const full = 34, n = Math.round(full * (busy || 1 - p.ultWait / u.cooldown)), ready = !p.ultWait && !busy;
     out.fillStyle = '#2a2140'; out.fillRect(10, 20, full + 4, 7);
     out.fillStyle = '#4f639c'; out.fillRect(12, 22, full, 3);
@@ -798,29 +1050,207 @@ export class Scene {
     drawText(out, touch ? 'Star' : 'Shift', 12 + full / 2, 10, 1, ready ? '#ffe08f' : '#b4c8ee');
   }
 
-  private paintSnowfall(out: CanvasRenderingContext2D, mid: number, t: number) {
+  /** On the road, unless the search is on something higher. */
+  private paintOfficer(out: CanvasRenderingContext2D, pose: Pose, n: number, way: 'left' | 'right', x: number, y: number, cx: number, cy: number) {
+    const foot = y < groundAt(x) - 5 && pose === 'run' ? y : Math.min(y, groundAt(x));
+    out.drawImage(playerArt('Officer')[pose][n % FRAMES[pose]][way], Math.round(x) - cx - (PLAYER_W >> 1), Math.round(foot) - cy - PLAYER_FOOT);
+  }
+
+  /** Border patrol: runs in from ahead, then pats high, middle and low until the time is up. */
+  private paintPatrol(out: CanvasRenderingContext2D, p: Player, cx: number, cy: number) {
+    const age = BANDITS.search - p.search, px = Math.round(p.x) - cx, py = Math.round(p.y) - cy, tall = p.hoops ? 20 : 0;
+    if (age < 32) this.paintOfficer(out, 'run', Math.floor(age / 4), 'left', p.x + 15 + (32 - age) * 3, p.y, cx, cy);
+    else {
+      const beat = Math.floor((age - 32) / 12), touch = (age - 32) % 12 < 6;
+      this.paintOfficer(out, touch ? 'punch' : 'idle', 2, 'left', p.x + 15, p.y, cx, cy);
+      if (touch) { const y = py - [19, 13, 6][beat % 3]; out.fillStyle = '#ffffff'; for (const [a, b] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) out.fillRect(px + 4 + a, y + b, 2, 1); }
+    }
+    const y = py - 44 - tall;
+    out.fillStyle = css(OUTLINE); out.fillRect(px - 11, y - 1, 22, 4);
+    out.fillStyle = (this.tick >> 3) & 1 ? '#ff5a4a' : '#5c9cff'; out.fillRect(px - 10, y, Math.ceil((p.search / BANDITS.search) * 20), 2);
+  }
+
+  /** Two flies going round and round. */
+  private paintFlies(out: CanvasRenderingContext2D, x: number, y: number, turn: number) {
+    for (const k of [0, 1]) {
+      const a = this.tick / (6 + k * 2) + k * 2.6 + turn, fx = x + Math.round(Math.cos(a) * (9 + k * 3)), fy = y + Math.round(Math.sin(a * 1.7) * 7) - k * 4;
+      out.fillStyle = css(OUTLINE); out.fillRect(fx, fy, 2, 1);
+      if ((this.tick >> 1) + k & 1) { out.fillStyle = '#d8e4fa'; out.fillRect(fx, fy - 1, 1, 1); }
+    }
+  }
+
+  /** The pile for this many last places in a row, standing on y, with its flies and fumes. */
+  private paintPile(out: CanvasRenderingContext2D, losses: number, x: number, y: number) {
+    const { piles, fumes } = this.effects.stink, img = piles[Math.min(3, losses) - 1];
+    for (const k of [0, 1]) { const age = (this.tick + k * 26) % 52; out.globalAlpha = clamp((52 - age) / 30) * 0.85; const d = fumes[Math.min(2, age >> 4)]; out.drawImage(d, Math.round(x - 5 + k * 9 + Math.sin(age / 7 + k * 2) * 2 - d.width / 2), Math.round(y - img.height * 0.6 - age * 0.3 - d.height / 2)); }
+    out.globalAlpha = 1;
+    out.drawImage(img, x - (img.width >> 1), y - img.height);
+    this.paintFlies(out, x, y - (img.height >> 1), 0);
+  }
+
+  /** What has been bought, and how long it lasts. */
+  private paintGoods(out: CanvasRenderingContext2D, p: Player, { seed, shut, storm }: World) {
+    let y = 32;
+    for (const [good, left, colour] of [['jump', p.boost / BOOST.time, '#7be05c'], ['ghost', p.ghost / GHOST.time, '#c4d2fa']] as const) {
+      if (!left) continue;
+      if (left > 0.2 || (this.tick >> 3) & 1) out.drawImage(this.effects.goods[good], 9, y - 3);
+      out.fillStyle = '#2a2140'; out.fillRect(23, y, 25, 7); out.fillStyle = '#4f639c'; out.fillRect(25, y + 2, 21, 3); out.fillStyle = colour; out.fillRect(25, y + 2, Math.ceil(left * 21), 3);
+      y += 14;
+    }
+    if (p.snow) {
+      // for good, so the bar shows the next snowball instead. Put away while a star or a rhino
+      const away = p.hoops || p.rhino, ready = !p.snowWait && !away;
+      if (away) out.globalAlpha = 0.4;
+      out.drawImage(this.effects.goods.snow, 8, y - 3);
+      out.fillStyle = '#2a2140'; out.fillRect(23, y, 25, 7); out.fillStyle = '#4f639c'; out.fillRect(25, y + 2, 21, 3);
+      out.fillStyle = ready && (this.tick >> 4) & 1 ? '#ffffff' : '#98d6f0'; out.fillRect(25, y + 2, Math.round((1 - p.snowWait / SNOWBALL.wait) * 21), 3);
+      out.globalAlpha = 1;
+      y += 14;
+    }
+    if (p.checks) {
+      // one light for each search still to come
+      out.drawImage(this.effects.goods.police, 8, y - 3);
+      for (let i = 0; i < p.checks; i++) { out.fillStyle = '#2a2140'; out.fillRect(23 + i * 10, y, 8, 7); out.fillStyle = ((this.tick >> 4) + i) & 1 ? '#ff5a4a' : '#5c9cff'; out.fillRect(25 + i * 10, y + 2, 4, 3); }
+    }
+    if (p.search) {
+      drawText(out, 'Border patrol!', this.w / 2, this.h - 46, 2, '#cfe0ff');
+      drawText(out, p.checks ? 'One more border to go' : 'Then you are free to go', this.w / 2, this.h - 26);
+      return;
+    }
+    if (p.burning) { drawText(out, 'You are on fire!', this.w / 2, this.h - 46, 2, '#ffb95c'); return; }
+    const age = this.bought ? this.tick - this.bought.at : 999, shop = shopAt(p, seed);
+    if (age < (this.bought?.good === 'police' ? 170 : 100)) { out.globalAlpha = clamp(((this.bought!.good === 'police' ? 170 : 100) - age) / 25); drawText(out, `${GOODS[this.bought!.good].name}!`, this.w / 2, this.h - 46, 2, this.bought!.good === 'jump' ? '#c8ffa0' : this.bought!.good === 'police' ? '#ff8a7a' : '#c4d2fa');
+      const more = this.bought!.good === 'snow' ? 'Tap punch to throw' : this.bought!.good === 'police' ? (p.checks > 1 ? `Border patrol at the next ${p.checks} borders` : p.checks ? 'Border patrol at the next border' : 'No power-up for you') : '';
+      if (more) drawText(out, more, this.w / 2, this.h - 26);
+      out.globalAlpha = 1; }
+    else if (this.tick - this.refused < 110) { drawText(out, 'You stink!', this.w / 2, this.h - 46, 2, '#d4ee7c'); drawText(out, 'No service for you', this.w / 2, this.h - 26); }
+    else if (shop >= 0) drawText(out, storm.lost.includes(shop) ? 'Nobody left to serve you' : p.denied.includes(shop) ? 'Not with that smell' : p.served.includes(shop) ? 'You have been served' : shut[shop] ? `Opens in ${Math.ceil(shut[shop] / 60)}: wait here` : `${GOODS[SHOPS[shop].sells].name}: stand still`, this.w / 2, this.h - 40);
+  }
+
+  private paintSnowfall(out: CanvasRenderingContext2D, mid: number, t: number, heavy: boolean) {
     const { w, h } = this;
     out.fillStyle = '#ffffff';
-    for (const f of this.flakes) {
-      const x = f.x + Math.sin(t / 50 + f.s * 9) * 7 - t * 0.12 * f.z - mid * f.z, y = f.y + t * 0.42 * f.z - this.camY * f.z;
-      const s = f.z > 1.25 ? 2 : 1;
+    // a proper snowfall is three times as thick, and driven by the wind
+    for (let n = 0; n < (heavy ? 3 : 1); n++) for (const f of this.flakes) {
+      const x = f.x + Math.sin(t / 50 + f.s * 9) * 7 - t * (heavy ? 0.95 : 0.12) * f.z - mid * f.z + n * 317, y = f.y + t * (heavy ? 1.05 : 0.42) * f.z - this.camY * f.z + n * 211;
+      const s = f.z > (heavy ? 0.95 : 1.25) ? 2 : 1;
       out.globalAlpha = 0.5 + f.z * 0.32;
       out.fillRect(Math.floor(((x % w) + w) % w), Math.floor(((y % h) + h) % h), s, s);
     }
     out.globalAlpha = 1;
   }
 
+  /** Slanting streaks, and drops bouncing off the road. */
+  private paintRain(out: CanvasRenderingContext2D, mid: number, t: number, storm: boolean, cy: number) {
+    const { w, h } = this, lean = storm ? 0.55 : 0.25;
+    out.fillStyle = '#b8cdf4';
+    for (let n = 0; n < (storm ? 3 : 2); n++) for (const f of this.flakes) {
+      const long = Math.round(5 + f.z * 4), y = (((f.y + n * 211 + t * (6 + f.z * 3) - this.camY * f.z) % (h + 20)) + h + 20) % (h + 20) - 10;
+      const x = (((f.x + n * 317 - t * (6 + f.z * 3) * lean - mid * f.z) % w) + w) % w;
+      out.globalAlpha = 0.22 + f.z * 0.2;
+      for (let j = 0; j < long; j += 2) out.fillRect(Math.floor(x - j * lean), Math.floor(y + j), 1, 2);
+    }
+    out.fillStyle = '#dbe6fc'; out.globalAlpha = 0.7;
+    for (let i = 0; i < (storm ? 34 : 20); i++) {
+      const life = (t + i * 7) % 14, k = Math.floor((t + i * 7) / 14), x = Math.floor(hash(i, k, 90) * w), g = floorAt(x + this.camX);
+      if (g === Infinity) continue;
+      const y = Math.round(g) - cy + Math.floor(hash(i, k, 91) * 12), up = life < 7 ? life >> 1 : (14 - life) >> 1;
+      out.fillRect(x - 1 - (life >> 2), y - up, 1, 1); out.fillRect(x + 1 + (life >> 2), y - up, 1, 1); if (life < 4) out.fillRect(x, y, 1, 1);
+    }
+    out.globalAlpha = 1;
+  }
+
+  /** Ice on the road in this race, painted the first time it is seen. */
+  private iceSheets(seed: number) {
+    if (this.ice.seed !== seed) this.ice = { seed, sheets: icePatches(seed).map(({ x, w }) => ({ img: icePatch(w, x), x, y: groundAt(x) - 3 })) };
+    return this.ice.sheets;
+  }
+
+  /** From the clouds down to x, y, jagged, with a fork or two. Thin ones are far away. */
+  private paintBolt(out: CanvasRenderingContext2D, b: Bolt, x: number, y: number, thick: number) {
+    const age = b.age - LIGHTNING.warn;
+    if (age < 0) {
+      if (b.kind === 'far') return;
+      // crackling round whatever it is after
+      out.fillStyle = (this.tick >> 1) & 1 ? '#fff6b0' : '#c8b8ff';
+      for (let k = 0; k < 3; k++) { let px = x + Math.round((hash(k, this.tick >> 2, b.id) - 0.5) * 30), py = y - 6 - Math.round(hash(k, this.tick >> 2, b.id + 9) * 28); for (let j = 0; j < 4; j++) { out.fillRect(px, py, 2, 1); px += hash(j, k, this.tick >> 2) > 0.5 ? 2 : -2; py += 2; } }
+      drawText(out, '!', x, y - 58 - ((this.tick >> 3) & 1), 2, '#fff6b0');
+      return;
+    }
+    if (age > 16) return;
+    const draw = (x0: number, y0: number, x1: number, y1: number, wide: number, id: number) => {
+      const n = Math.max(2, Math.round((y1 - y0) / 13)); let px = x0, py = y0;
+      for (let i = 1; i <= n; i++) {
+        const u = i / n, nx = i === n ? x1 : lerp(x0, x1, u) + (hash(i, id, b.id) - 0.5) * 26, ny = lerp(y0, y1, u), steps = Math.ceil(Math.max(Math.abs(nx - px), ny - py));
+        for (const [extra, c, a] of [[2, '#8f86f0', 0.55], [0, '#ffffff', 1]] as const) { out.fillStyle = c; out.globalAlpha = a * clamp((17 - age) / 9); for (let k = 0; k <= steps; k++) out.fillRect(Math.round(lerp(px, nx, k / steps)) - ((wide + extra) >> 1), Math.round(lerp(py, ny, k / steps)), wide + extra, 2); }
+        if (thick > 1 && wide > 1 && (i === 3 || i === 6) && i < n - 1) draw(nx, ny, nx + (hash(i, 5, b.id) > 0.5 ? 34 : -34), ny + 38, 1, i + 20);
+        px = nx; py = ny;
+      }
+    };
+    draw(x + (hash(1, 2, b.id) - 0.5) * 70, -4, x, y, thick, 0);
+    out.globalAlpha = 1;
+  }
+
+  /** The thing itself on fire, behind the racers: flames all the way up a tree. */
+  private paintBlaze(out: CanvasRenderingContext2D, f: Fire, cx: number, cy: number) {
+    const x = Math.round(f.x) - cx, y = Math.round(f.y) - cy, grow = clamp(Math.min((FIRE.time - f.left) / 30, f.left / 40)), { blaze, crown } = this.effects;
+    if (x < -90 || x > this.w + 90) return;
+    const thing = f.y === groundAt(f.x) ? this.solid.find((o) => o.x === f.x) : undefined, tall = thing ? Math.min(150, thing.s.oy) : 20;
+    for (let up = Math.round((tall - 34) * grow), k = 0; up > (tall > 60 ? 38 : 8); up -= 17, k++) {   // a tree burns above head height, so the deadly part at its foot stays clear to see
+      const img = (tall > 60 ? crown : blaze)[((this.tick >> 2) + k * 2) % 6], side = tall > 60 ? Math.round((tall - up) * 0.2) : 0;
+      for (const s of side > 9 ? [-1, 1] : [0]) out.drawImage(img, x - (img.width >> 1) + s * side, y - up - img.height + 8);
+    }
+    out.globalCompositeOperation = 'lighter'; out.globalAlpha = 0.55 * grow;
+    const r = 70 + Math.round(Math.sin(this.tick / 5) * 3); out.drawImage(this.warm, x - r, y - 30 - r, r * 2, r * 2);
+    out.globalAlpha = 1; out.globalCompositeOperation = 'source-over';
+  }
+
+  /** The part that kills, in front of everyone: a low wall of flame as wide as it is dangerous. */
+  private paintFlames(out: CanvasRenderingContext2D, f: Fire, cx: number, cy: number) {
+    const img = this.effects.flames[(this.tick >> 2) % 6], grow = clamp(Math.min((FIRE.time - f.left) / 14, f.left / 30)), tall = Math.round(img.height * grow), w = f.half * 2 + 4;
+    if (tall > 1) out.drawImage(img, 0, 0, w, tall, Math.round(f.x) - cx - (w >> 1), Math.round(f.y) - cy - tall + 2, w, tall);
+  }
+
+  /** The winner on the deck, behind its rail, and in at the door. The others watch from the road. */
+  private paintEntry(out: CanvasRenderingContext2D, { world, winners, where, open }: Finale, cx: number, cy: number, draw: (f: Player, i: number) => void) {
+    const left = COTTAGE.x - COTTAGE.half - cx, road = groundAt(COTTAGE.x) - cy, { front, kept } = this.rail, door = left + COTTAGE.door - 9, sill = road - COTTAGE.sill;
+    // the rail as already lit, to put back over whoever walks behind it
+    kept.g.globalCompositeOperation = 'copy'; kept.g.drawImage(out.canvas, -left, FRONT_TOP - road);
+    kept.g.globalCompositeOperation = 'destination-in'; kept.g.drawImage(front, 0, 0);
+    if (open) {
+      for (let y = 0; y < 33; y++) { out.fillStyle = css(pick([0xe8a04c, 0xffc060, 0xffd97e, 0xffeeb0], y / 33 + (y & 1) * 0.12)); out.fillRect(door, sill - 33 + y, 18, 1); }
+      out.fillStyle = '#8fa4d6'; out.fillRect(door, sill - 33, 4, 33); out.fillStyle = '#e4ebf8'; out.fillRect(door, sill - 33, 1, 33);
+      out.globalCompositeOperation = 'lighter'; out.globalAlpha = 0.7; out.drawImage(this.warm, door - 41, sill - 66, 100, 100); out.globalAlpha = 1; out.globalCompositeOperation = 'source-over';
+    }
+    winners.forEach((_, i) => {
+      if (where[i] === 'deck') draw(world.fighters[i], i);
+      if (where[i] !== 'doorway') return;
+      out.save(); out.beginPath(); out.rect(door + 4, sill - 33, 14, 33); out.clip(); draw(world.fighters[i], i); out.restore();
+    });
+    out.drawImage(kept.c, left, road - FRONT_TOP);
+    winners.forEach((_, i) => { if (where[i] === 'road') draw(world.fighters[i], i); });
+    world.fighters.forEach((f, i) => { if (i >= winners.length) draw(f, i); });
+  }
+
   /** The racers in their windows, with the chosen one waiting in the street below. */
   private paintSelect(out: CanvasRenderingContext2D, p: Player, hud: Hud) {
     const { w, h } = this;
-    drawText(out, 'Choose your racer', w / 2, titleY(h), 2, '#ffffff');
+    drawText(out, 'Choose BSTL member', w / 2, titleY(h), 2, '#ffffff');
     ROSTER.forEach((name, i) => {
       const chosen = name === p.character, c = cardAt(i, w, h);
       out.drawImage(chosen ? this.cards[i].lit : this.cards[i].idle, c.x - CARD_OX, c.y - CARD_OY - (chosen ? 1 : 0));
       if (!chosen && hud.party?.taken.includes(name)) {
         out.fillStyle = '#1c1636'; out.globalAlpha = 0.55; out.fillRect(c.x, c.y, CARD_W, CARD_H); out.globalAlpha = 1;
-        drawText(out, 'Taken', c.x + CARD_W / 2, c.y + 18, 1, '#ffe08f');
       }
+      const streak = hud.streaks[name] ?? 0;
+      if (onFire(streak)) {
+        out.drawImage(this.effects.embers[(this.tick + i * 9 >> 2) % 6], c.x + 3, c.y + 23);
+        out.drawImage(this.effects.flame[this.tick >> 3 & 1], c.x + CARD_W - 13, c.y + 3); drawText(out, String(streak), c.x + CARD_W - 16 - textWidth(String(streak)) / 2, c.y + 6);
+      }
+      const losses = hud.losses[name] ?? 0;
+      if (losses) this.paintPile(out, losses, c.x + CARD_W - 14, c.y + 41);
+      if (!chosen && hud.party?.taken.includes(name) && !hud.party.ready.includes(name)) drawText(out, 'Taken', c.x + CARD_W / 2, c.y + 14, 1, '#ffe08f');
+      if (hud.party?.ready.includes(name)) drawText(out, 'Ready', c.x + CARD_W / 2, c.y + 31, 1, '#b8f0a0');
     });
     out.fillStyle = '#1c1636'; out.globalAlpha = 0.5; const top = h - 11 - hud.notes.length * 12; out.fillRect(0, top, w, hud.notes.length * 12 + 6); out.globalAlpha = 1;
     hud.notes.forEach((n, i) => drawText(out, n, w / 2, top + 5 + i * 12));
@@ -836,19 +1266,61 @@ export class Scene {
     }
   }
 
+  /** Every racer of this race, and anyone who has won before: face, name and one mark for each win. */
+  private paintBoard(out: CanvasRenderingContext2D, { wins, streaks, losses, age }: NonNullable<Hud['board']>, notes: string[]) {
+    const { w, h } = this, place = (n: CharacterName) => this.shown.find((f) => f.character === n)?.place || 99;
+    const names = ROSTER.filter((n) => wins[n] || this.shown.some((f) => f.character === n)).sort((a, b) => (wins[b] ?? 0) - (wins[a] ?? 0) || place(a) - place(b));
+    const two = names.length > 6, rows = two ? Math.ceil(names.length / 2) : names.length, wide = two ? Math.min(184, (w - 12) >> 1) : 200, step = 29;
+    const top = Math.max(32, Math.round((h - rows * step) / 2) - 4), left = Math.round(w / 2 - (two ? wide + 2 : wide / 2));
+    out.fillStyle = '#1c1636'; out.globalAlpha = 0.72; out.fillRect(0, 0, w, h); out.globalAlpha = 1;
+    drawText(out, 'Scoreboard', w / 2, top - 23, 2, '#ffe08f');
+    // whoever came last gets theirs once the winner has had their moment
+    const last = age < PLOPPED ? [] : names.filter((n) => losses[n] && this.shown.some((f) => f.character === n));
+    names.forEach((name, i) => {
+      const x = left + (i < rows ? 0 : wide + 4), y = top + (i % rows) * step, won = place(name) === 1, n = (wins[name] ?? 0) - (won && age < TALLIED ? 1 : 0), fresh = won && age >= TALLIED && age < TALLIED + 24;
+      const lost = last.includes(name);
+      out.fillStyle = won ? '#f5bd3f' : lost ? '#82b83a' : '#4f639c'; out.fillRect(x, y, wide, step - 2);
+      out.fillStyle = won ? '#4a3560' : lost ? '#37413f' : '#2f2a58'; out.fillRect(x + 1, y + 1, wide - 2, step - 4);
+      // the same face as on the select screen, without its frame
+      out.drawImage(this.cards[ROSTER.indexOf(name)][won ? 'lit' : 'idle'], 13, 13, 32, 25, x + 1, y + 1, 32, 25);
+      drawText(out, name, x + 38 + textWidth(name, 1) / 2, y + 10, 1, won ? '#ffe08f' : lost ? '#d4ee7c' : '#ffffff');
+      // in fives, the fifth struck across
+      const marks = Math.min(n, 15), mx = x + 92, my = y + 7;
+      for (let k = 0; k < marks; k++) {
+        const g = mx + Math.floor(k / 5) * 17, last = fresh && k === n - 1;
+        out.fillStyle = last && (age >> 2) & 1 ? '#ffffff' : '#ffe08f';
+        if (k % 5 < 4) out.fillRect(g + (k % 5) * 3, my, 2, 12); else for (let j = 0; j < 14; j++) out.fillRect(g - 2 + j, my + 10 - Math.round(j * 0.7), 1, 2);
+      }
+      // alight from the third win in a row, as its mark goes up
+      if (onFire((streaks[name] ?? 0) - (won && age < TALLIED ? 1 : 0))) out.drawImage(this.effects.flame[this.tick >> 3 & 1], x + wide - 34, y + 7);
+      if (lost) this.paintPile(out, losses[name]!, x + wide - 33, y + 25 - Math.max(0, 8 - (age - PLOPPED)) * 3);
+      drawText(out, String(n), x + wide - 14, y + (fresh ? 5 : 10), fresh ? 2 : 1, n ? '#ffffff' : '#8ea6da');
+    });
+    const under = [...(last.length ? [`${last.join(' and ')} came last and ${last.length > 1 ? 'stink' : 'stinks'}!`] : []), ...notes];
+    under.forEach((n, i) => drawText(out, n, w / 2, Math.min(h - 12 * under.length, top + rows * step + 4) + i * 12, 1, last.length && !i ? '#d4ee7c' : '#ffffff'));
+  }
+
   private paintResults(out: CanvasRenderingContext2D, p: Player, hud: Hud) {
     const { w } = this, done = this.shown.filter((f) => f.place).sort((a, b) => a.place - b.place), rows = done.length > 6 ? Math.ceil(done.length / 2) : done.length;
     out.fillStyle = '#1c1636'; out.globalAlpha = 0.6; out.fillRect(0, 28, w, 42 + rows * 11 + hud.notes.length * 12); out.globalAlpha = 1;
-    drawText(out, p.place === 1 ? 'You win!' : `You came ${ordinal(p.place)}`, w / 2, 36, 3, '#ffe08f');
+    drawText(out, `You came ${ordinal(p.place)}`, w / 2, 36, 3, '#ffe08f');
     done.forEach((f, i) => drawText(out, `${f.place} ${f.character} ${clock(f.finishedAt / 60)}`, w / 2 + (done.length > rows ? (i < rows ? -70 : 70) : 0), 66 + (i % rows) * 11, 1, f === p ? '#ffe08f' : '#ffffff'));
     hud.notes.forEach((n, i) => drawText(out, n, w / 2, 70 + rows * 11 + i * 12));
   }
 
-  private paintHud(out: CanvasRenderingContext2D, p: Player, hud: Hud) {
+  private paintHud(out: CanvasRenderingContext2D, p: Player, hud: Hud, world: World) {
     const { w, h } = this, t = this.tick;
 
+    if (hud.board) { this.paintBoard(out, hud.board, hud.notes); return; }
+    if (hud.finale) {
+      const { winners, age } = hud.finale, names = winners.join(' and ');
+      if (age < ANNOUNCED || !winners.length) return;
+      const top = h - 60; out.fillStyle = '#1c1636'; out.globalAlpha = 0.6; out.fillRect(0, top, w, 52); out.globalAlpha = 1;
+      drawText(out, names, w / 2, top + 7, textWidth(names, 3) < w - 12 ? 3 : textWidth(names, 2) < w - 12 ? 2 : 1, '#ffe08f'); drawText(out, `${winners.length > 1 ? 'have' : 'has'} entered the cottage!`, w / 2, top + 33, 2);
+      return;
+    }
     if (hud.party) this.paintRivals(out, p);
-    if (!p.finished) this.paintUltimate(out, p, hud.touch);
+    if (!p.finished) { this.paintUltimate(out, p, hud.touch); this.paintGoods(out, p, world); }
 
     // progress along the road, one mark per zone
     const bw = 132, bx = Math.round((w - bw) / 2), by = 12, at = (x: number) => bx + Math.round((clamp(x / GOAL_X)) * bw);
@@ -862,13 +1334,13 @@ export class Scene {
     if (hud.party?.notice) drawText(out, hud.party.notice, w / 2, h - 18);
     if (p.finished && hud.party) { this.paintResults(out, p, hud); return; }
     if (p.finished) {
-      out.fillStyle = '#1c1636'; out.globalAlpha = 0.5; out.fillRect(0, h * 0.24, w, 82); out.globalAlpha = 1;
+      out.fillStyle = '#1c1636'; out.globalAlpha = 0.5; out.fillRect(0, h * 0.24, w, 64); out.globalAlpha = 1;
       drawText(out, 'Home at last!', w / 2, h * 0.24 + 12, 3, '#ffe08f');
-      drawText(out, `You reached the lodge in ${clock(hud.time)}`, w / 2, h * 0.24 + 42);
-      drawText(out, hud.touch ? 'Tap to choose a racer' : 'R to walk it again, Esc to change racer', w / 2, h * 0.24 + 60);
+      drawText(out, `You reached Mass's cottage in ${clock(hud.time)}`, w / 2, h * 0.24 + 42);
       return;
     }
 
+    if (this.tick - this.keeperGone < 230) drawText(out, 'Lightning got a shopkeeper!', w / 2, 68, 1, '#fff6b0');
     const zone = zoneIndexAt(p.x);
     if (zone !== this.card.zone) this.card = { zone, at: t };
     if (hud.party && (hud.party.count || p.frame < 45)) {
@@ -879,8 +1351,8 @@ export class Scene {
     }
     if (!hud.started) {
       drawText(out, 'Snowy Cottage', w / 2, 34, 3, '#ffffff');
-      drawText(out, hud.touch ? 'Double tap left or right to dash' : 'Arrows to move, Up to jump', w / 2, 68);
-      if (!hud.touch) { drawText(out, 'Double tap left or right to dash', w / 2, 80); drawText(out, 'Space to punch, hold to charge', w / 2, 92); }
+      drawText(out, hud.touch ? 'Double arrow to dash' : 'Arrows to move, Up to jump', w / 2, 68);
+      if (!hud.touch) { drawText(out, 'D to dash', w / 2, 80); drawText(out, 'Space to punch, hold to charge', w / 2, 92); }
       drawText(out, 'Down in the air to smash', w / 2, hud.touch ? 80 : 104);
       if (hud.touch) drawText(out, 'Hold punch to charge it', w / 2, 92);
       if (ULTS[p.character]) drawText(out, hud.touch ? 'Star for your ultimate' : 'Shift for your ultimate', w / 2, hud.touch ? 104 : 116);
@@ -891,6 +1363,7 @@ export class Scene {
     if (age < 190) {
       out.globalAlpha = clamp(Math.min(age / 20, (190 - age) / 40));
       drawText(out, ZONES[zone].name, w / 2, 32, 2, '#ffffff');
+      if (p.frame < 900 && zone === zoneIndexAt(START.x)) drawText(out, `${HOUR[world.sky.time]}, ${WEATHER[world.sky.weather]}`, w / 2, 52, 1, '#ffe08f');
       out.globalAlpha = 1;
     }
   }

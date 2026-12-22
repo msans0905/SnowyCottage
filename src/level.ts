@@ -1,4 +1,6 @@
-import { BUILDINGS, ridge, type BuildingName } from './buildings.ts';
+import { chance } from './chance.ts';
+import { BUILDINGS, SHOP_LOOKS, ridge, shopSpec, storey, type BuildingName, type BuildingSpec } from './buildings.ts';
+import type { Good } from './goods.ts';
 
 // The whole map is data. World units are art pixels, y grows downward.
 
@@ -15,10 +17,12 @@ export const ZONES: Zone[] = [
   { id: 'hill', name: 'Lantern Hill', x: 7000 },
 ];
 
-export const LEVEL_WIDTH = 8400;
+export const LEVEL_WIDTH = 8540;
 export const START = { x: 205, y: 220 };
-/** The lodge door. Reaching it finishes the map. */
+/** The finish line, under the arch in front of Mass's cottage. Getting past it in any way finishes the race. */
 export const GOAL_X = 8136;
+/** Mass's cottage. steps and door are across from its left edge; deck and sill are up from the road. */
+export const COTTAGE = { x: 8340, half: 150, steps: 52, door: 114, deck: 34, sill: 43 };
 
 export interface GroundSegment { x: number; y: number; ice?: boolean }
 
@@ -70,28 +74,46 @@ export interface Building { x: number; kind: BuildingName; flip?: boolean }
 
 export const HOUSES: Building[] = [
   { x: 30, kind: 'cottage' }, { x: 262, kind: 'stoneCottage', flip: true }, { x: 408, kind: 'gardenCottage' },
-  { x: 590, kind: 'cottage', flip: true }, { x: 885, kind: 'bigHouse' }, { x: 1276, kind: 'gardenCottage', flip: true },
-  { x: 1470, kind: 'townhouse' }, { x: 1772, kind: 'shop', flip: true }, { x: 2070, kind: 'townhouse', flip: true },
+  { x: 590, kind: 'cottage', flip: true }, { x: 885, kind: 'jumpShop', flip: true }, { x: 1276, kind: 'gardenCottage', flip: true },
+  { x: 1470, kind: 'townhouse' }, { x: 1772, kind: 'snowShop', flip: true }, { x: 2070, kind: 'townhouse', flip: true },
   { x: 2370, kind: 'shop' }, { x: 2520, kind: 'townhouse' }, { x: 2740, kind: 'cottage', flip: true },
-  { x: 3046, kind: 'cabin' }, { x: 3210, kind: 'shop', flip: true },
-  { x: 4725, kind: 'cabin' }, { x: 5285, kind: 'cabin', flip: true },
+  { x: 3046, kind: 'cabin' }, { x: 3210, kind: 'jumpShop', flip: true },
+  { x: 4725, kind: 'cabin' }, { x: 5285, kind: 'ghostShop', flip: true },
   { x: 7020, kind: 'stoneCottage' }, { x: 7200, kind: 'cottage', flip: true }, { x: 7384, kind: 'gardenCottage' },
-  { x: 7584, kind: 'cottage' }, { x: GOAL_X - BUILDINGS.lodge.half, kind: 'lodge' },
+  { x: 7584, kind: 'cottage' },
 ];
+
+/** Where racers stand to buy: the road in front of a counter, or a balcony. */
+export interface Spot { x: number; y: number; w: number }
+/** A shop has one spot for each way it can look. x is the left of its front. flip: its side is on the left. */
+export interface Shop { x: number; sells: Good; flip: boolean; house: number; spots: Spot[] }
+export const SHOPS: Shop[] = HOUSES.flatMap((h, house) => {
+  const b: BuildingSpec = BUILDINGS[h.kind], { sells } = b;
+  if (!sells) return [];
+  const x = h.x + (h.flip ? b.side : 0);
+  const spots = Array.from({ length: SHOP_LOOKS }, (_, look): Spot => {
+    const up = storey(shopSpec(sells, look));
+    return up ? { x: x - 3, y: groundAt(x) - up, w: b.half * 2 + 6 } : { x: x + b.half - 22, y: groundAt(x), w: 44 };
+  });
+  return [{ x, sells, flip: !!h.flip, house, spots }];
+});
+/** How a shop looks in this race. 60 is what this luck is for. */
+export const shopLook = (seed: number, shop: number) => Math.floor(chance(seed, 60, shop) * SHOP_LOOKS);
+export const spotOf = (seed: number, shop: number) => SHOPS[shop].spots[shopLook(seed, shop)];
 
 export type PropKind =
   | 'barrel' | 'lamp' | 'bush' | 'shrub' | 'bare' | 'pine' | 'pineTall' | 'well' | 'fence' | 'snowman'
-  | 'fountain' | 'bigTree' | 'tower' | 'icefall' | 'crystal' | 'rock' | 'woodpile' | 'sign' | 'beaverton' | 'beaver' | 'squatRed' | 'squatBlue' | 'stallRed' | 'stallGreen' | 'stallBlue';
+  | 'fountain' | 'bigTree' | 'tower' | 'icefall' | 'crystal' | 'rock' | 'woodpile' | 'sign' | 'beaverton' | 'beaver' | 'massCottage' | 'finish' | 'squatRed' | 'squatBlue' | 'stallRed' | 'stallGreen' | 'stallBlue';
 
 /** x is the centre of the prop. */
 export const PROPS: [PropKind, number][] = [
   ['bush', 14], ['barrel', 172], ['bush', 240], ['lamp', 396], ['shrub', 545],
   ['bush', 578], ['bare', 748], ['fence', 790], ['lamp', 838], ['barrel', 1058], ['bush', 876],
   ['well', 1120], ['fence', 1170], ['pine', 1212], ['lamp', 1258], ['shrub', 1262],
-  ['stallRed', 1606], ['fountain', 1690], ['lamp', 1582], ['lamp', 1756], ['barrel', 1890],
+  ['stallRed', 1606], ['fountain', 1690], ['lamp', 1582], ['lamp', 1756],
   ['stallGreen', 1950], ['stallBlue', 2026], ['lamp', 1990], ['bigTree', 2262], ['tower', 2325], ['barrel', 1644],
   ['lamp', 2492], ['stallRed', 2660], ['barrel', 2700], ['stallGreen', 2876],
-  ['beaverton', 2976], ['lamp', 3198], ['barrel', 3316], ['pineTall', 3432], ['bush', 3366], ['squatRed', 3404], ['squatBlue', 3462], ['shrub', 3496],
+  ['beaverton', 2976], ['lamp', 3198], ['pineTall', 3432], ['bush', 3366], ['squatRed', 3404], ['squatBlue', 3462], ['shrub', 3496],
   ['pine', 3534], ['beaver', 3562], ['pine', 4005], ['woodpile', 4045], ['lamp', 4086],
   ['sign', 4120],
   ['pine', 4155], ['pineTall', 4200], ['bush', 4240], ['pine', 4285], ['pineTall', 4340], ['woodpile', 4390], ['pine', 4422],
@@ -102,13 +124,17 @@ export const PROPS: [PropKind, number][] = [
   ['icefall', 6820], ['crystal', 6780], ['rock', 6880], ['bare', 6916], ['lamp', 6942],
   ['lamp', 7172], ['lamp', 7352], ['lamp', 7542], ['lamp', 7740], ['shrub', 7370],
   ['bigTree', 7890], ['lamp', 7790], ['lamp', 7980], ['barrel', 8060], ['fence', 8020],
-  ['lamp', 8312], ['pineTall', 8350], ['pine', 8385],
+  ['massCottage', COTTAGE.x], ['finish', GOAL_X], ['pine', 8205], ['pineTall', 8232], ['pineTall', 8300], ['pine', 8392], ['pineTall', 8438], ['pineTall', 8494], ['pine', 8525],
 ];
 
-export type PlatformKind = 'roof' | 'plank' | 'awning' | 'ledge' | 'bridge' | 'crates' | 'pillar';
+export type PlatformKind = 'roof' | 'plank' | 'awning' | 'ledge' | 'bridge' | 'crates' | 'pillar' | 'balcony';
 
 /** One-way: jump up through it, land on top, hold down to drop. */
-export interface Platform { x: number; y: number; w: number; kind: PlatformKind }
+export interface Platform {
+  x: number; y: number; w: number; kind: PlatformKind;
+  /** Part of a shop: only there in races where that shop has this look. */
+  part?: { shop: number; look: number };
+}
 
 /** up = height above the ground at the platform's centre. */
 const p = (kind: PlatformKind, x: number, up: number, w: number): Platform =>
@@ -123,7 +149,7 @@ export const PLATFORMS: Platform[] = [
   p('crates', 1036, 18, 28), p('plank', 1066, 50, 50), p('plank', 1130, 88, 44), p('plank', 1190, 124, 40),
   // Market Square: a second storey over the stalls
   p('plank', 1636, 84, 40), p('plank', 1704, 116, 44), p('plank', 1908, 84, 40), p('plank', 1990, 112, 44),
-  p('crates', 2466, 18, 28), p('plank', 2700, 84, 46), p('plank', 2850, 84, 40),
+  p('plank', 2700, 84, 46), p('plank', 2850, 84, 40),
   // Beaverton: the beaver pond. Small stones below, breakable ice above
   p('plank', 3176, 70, 38),
   p('pillar', 3640, 12, 30), p('pillar', 3724, 36, 28), p('pillar', 3806, 10, 34), p('pillar', 3890, 34, 28),
@@ -146,7 +172,15 @@ export const PLATFORMS: Platform[] = [
   p('plank', 7760, 56, 48), p('plank', 7884, 92, 40), p('plank', 7944, 50, 60),
   // Things already in the scenery that you can stand on
   ...PROPS.filter(([k]) => k.startsWith('stall')).map(([, x]) => p('awning', x - STALL_W / 2, STALL_UP, STALL_W)),
-  ...HOUSES.map((h): Platform => {
+  // Every way each shop can look, with its steps and roof
+  ...SHOPS.flatMap((s, shop) => s.spots.flatMap((spot, look): Platform[] => {
+    const b = shopSpec(s.sells, look), up = storey(b), part = { shop, look }, right = s.x + b.half * 2, base = groundAt(s.x);
+    const all: Platform[] = [{ kind: 'roof', x: HOUSES[s.house].x + b.half, w: b.side, y: base - ridge(b).up }];
+    if (up) all.push({ kind: 'plank', x: s.flip ? s.x - 40 : right + 8, y: base - 27, w: 32 }, { kind: 'balcony', ...spot });
+    if (up > 60) all.push({ kind: 'balcony', x: s.flip ? s.x - 38 : right + 10, y: base - 54, w: 28 });
+    return all.map((f) => ({ ...f, part }));
+  })),
+  ...HOUSES.filter((h) => !('sells' in BUILDINGS[h.kind])).map((h): Platform => {
     const spec = BUILDINGS[h.kind];
     const r = ridge(spec);
     return { kind: 'roof', x: h.x + r.x, w: r.w, y: groundAt(h.x + spec.half) - r.up };

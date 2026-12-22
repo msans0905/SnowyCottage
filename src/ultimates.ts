@@ -2,7 +2,7 @@ import type { SkinName } from './characters.ts';
 
 // Each character's ultimate, as data. All times are in frames, 60 to a second.
 
-export type UltKind = 'scissors' | 'huh' | 'hat' | 'rhino' | 'falcons' | 'slots' | 'hoops';
+export type UltKind = 'scissors' | 'huh' | 'hat' | 'rhino' | 'falcons' | 'slots' | 'hoops' | 'pen';
 export interface Ult { kind: UltKind; cooldown: number }
 
 /** For testing. Give each character their own number later. */
@@ -13,6 +13,7 @@ export const ULTS: Partial<Record<SkinName, Ult>> = {
   Brad: { kind: 'huh', cooldown: TEST_COOLDOWN },
   Dan: { kind: 'hat', cooldown: TEST_COOLDOWN },
   Deez: { kind: 'rhino', cooldown: TEST_COOLDOWN },      // counted from when the rhino ends
+  Gio: { kind: 'pen', cooldown: TEST_COOLDOWN },         // counted from when the boost ends
   Mass: { kind: 'falcons', cooldown: TEST_COOLDOWN },
   Seb: { kind: 'hoops', cooldown: TEST_COOLDOWN },       // counted from when he changes back
   Jewca: { kind: 'slots', cooldown: TEST_COOLDOWN },     // counted from when the group buy ends
@@ -24,6 +25,7 @@ export const ULT_FRAMES: Record<UltKind, { hit: number; over: number; total: num
   huh: { hit: 10, over: 10, total: 26 },
   hat: { hit: 7, over: 7, total: 20 },
   hoops: { hit: 22, over: 22, total: 26 },
+  pen: { hit: 18, over: 18, total: 24 },
   rhino: { hit: 22, over: 22, total: 26 },
   falcons: { hit: 14, over: 14, total: 30 },
   slots: { hit: 6, over: 26, total: 30 },                // only the lever. The reel carries on, see REEL
@@ -71,3 +73,6 @@ export function reelAt(frame: number, stop: number, symbol: number) {
 export const HOOPS = { time: 480, jump: 1.2, pace: 1.1, dash: { frames: 14, speed: 370 }, dribble: 24, body: { half: 8, height: 42 } };
 /** The slam dunk: a leap forward for rise frames, then straight down at fall. over is how long the landing still hits. */
 export const DUNK = { rise: 16, up: 300, forward: 190, fall: 520, over: 5 };
+
+/** Gio's pen: how long his boost lasts, its speed, and how close he must pass. Then, all counted from being passed: how long they puff, are slowed (to share) and see a blur. */
+export const PEN = { time: 360, pace: 1.35, reach: 6, puff: 180, slow: 300, share: 0.4, haze: 600 };

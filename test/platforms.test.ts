@@ -6,7 +6,7 @@ import { REGROW, TOUGHNESS } from '../src/platforms.ts';
 import { createWorld, stepWorld } from '../src/world.ts';
 
 const press = (o: Partial<Input>): Input => ({ ...NO_INPUT, ...o });
-const find = (kind: PlatformKind) => PLATFORMS.findIndex((f) => f.kind === kind && (kind !== 'ledge' || floorAt(f.x + f.w / 2) < Infinity));
+const find = (kind: PlatformKind) => PLATFORMS.findIndex((f) => f.kind === kind && !f.part && (kind !== 'ledge' || floorAt(f.x + f.w / 2) < Infinity));
 function standing(x: number, y: number) {
   const w = createWorld(['Mass'], false);
   Object.assign(w.fighters[0], { x, y });

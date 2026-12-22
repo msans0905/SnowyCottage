@@ -1,6 +1,9 @@
+import { LIGHTNING } from './weather.ts';
+import { BANDITS } from './goods.ts';
+import { SHOPS } from './level.ts';
 import type { Hit } from './combat.ts';
 import { powerAt, type Player } from './physics.ts';
-import { BLEED, FALCONS, HOOPS, REEL, SPIN, SYMBOLS, ULTS, ULT_FRAMES, reelAt } from './ultimates.ts';
+import { BLEED, FALCONS, HOOPS, PEN, REEL, SPIN, SYMBOLS, ULTS, ULT_FRAMES, reelAt } from './ultimates.ts';
 import type { World } from './world.ts';
 
 // Decides which sound effects happen, by comparing the race with a moment ago.
@@ -22,19 +25,22 @@ export const SOUNDS = [
   'ultimates/seb-hoops/transform', 'ultimates/seb-hoops/dribble', 'ultimates/seb-hoops/grunt-jump', 'ultimates/seb-hoops/grunt-punch', 'ultimates/seb-hoops/grunt-dunk',
   'ultimates/seb-hoops/grunt-charge', 'ultimates/seb-hoops/grunt-dash', 'ultimates/seb-hoops/grunt-run', 'ultimates/seb-hoops/grunt-hurt',
   'ultimates/seb-hoops/slam', 'ultimates/seb-hoops/dunked-on', 'ultimates/seb-hoops/change-back',
+  'ultimates/gio-pen/inhale', 'ultimates/gio-pen/boost', 'ultimates/gio-pen/passed', 'ultimates/gio-pen/puff', 'ultimates/gio-pen/cough', 'ultimates/gio-pen/haze', 'ultimates/gio-pen/clear',
+  'shops/browse', 'shops/pew', 'shops/jump-boost', 'shops/ghost-dash', 'shops/ghosting', 'shops/worn-off', 'shops/snowballs', 'shops/throw', 'shops/splat', 'shops/frozen', 'shops/thaw', 'shops/busted', 'shops/whistle', 'shops/pat', 'shops/move-along', 'shops/shut', 'shops/open',
   'platforms/crack', 'platforms/break', 'platforms/grow-back',
-  'race/countdown', 'race/go', 'race/win', 'race/finish',
-  'menu/move', 'menu/start',
+  'weather/rain', 'weather/wind', 'weather/crackle', 'weather/thunder', 'weather/far-thunder', 'weather/struck', 'weather/ignite', 'weather/alight', 'weather/burned', 'weather/keeper-gone',
+  'race/countdown', 'race/go', 'race/win', 'race/finish', 'race/tally', 'race/streak', 'race/plop', 'race/door',
+  'menu/move', 'menu/ready', 'menu/start',
 ] as const;
 export type SoundName = (typeof SOUNDS)[number];
 export interface Heard { name: SoundName; x: number }
 
 const PUNCHES = ['attacks/punch', 'attacks/punch-red', 'attacks/punch-purple'] as const;
 const HITS = ['attacks/hit', 'attacks/hit-red', 'attacks/hit-purple'] as const;
-const ULT_SOUNDS = { scissors: 'ultimates/aidan-scissors/snip', huh: 'ultimates/brad-huh/huh', hat: 'ultimates/dan-hatarang/throw', rhino: 'ultimates/deez-rhino/transform', falcons: 'ultimates/mass-falcons/whistle', slots: 'ultimates/jewca-group-buy/lever', hoops: 'ultimates/seb-hoops/transform' } as const;
+const ULT_SOUNDS = { scissors: 'ultimates/aidan-scissors/snip', huh: 'ultimates/brad-huh/huh', hat: 'ultimates/dan-hatarang/throw', rhino: 'ultimates/deez-rhino/transform', falcons: 'ultimates/mass-falcons/whistle', slots: 'ultimates/jewca-group-buy/lever', hoops: 'ultimates/seb-hoops/transform', pen: 'ultimates/gio-pen/inhale' } as const;
 const hitSound = (h: Hit): SoundName => ({
   punch: HITS[h.power], smash: 'attacks/smash-hit', scissors: 'ultimates/aidan-scissors/cut', huh: 'ultimates/brad-huh/confused', hat: 'ultimates/dan-hatarang/stun',
-  rhino: 'ultimates/deez-rhino/trample', falcon: 'ultimates/mass-falcons/strike', group: 'ultimates/jewca-group-buy/joined', dunk: 'ultimates/seb-hoops/dunked-on',
+  rhino: 'ultimates/deez-rhino/trample', falcon: 'ultimates/mass-falcons/strike', group: 'ultimates/jewca-group-buy/joined', dunk: 'ultimates/seb-hoops/dunked-on', pen: 'ultimates/gio-pen/passed', snow: 'shops/frozen', bolt: 'weather/struck',
 } as const)[h.kind];
 
 /** Frames before the same fighter can repeat a sound, so a correction from the host is not heard twice. */
@@ -43,15 +49,17 @@ const REPEAT = 6;
 export class Listener {
   private tick = 0;
   private were: Player[] = [];
-  private flying = new Map<number, { kind: 'huh' | 'hat'; by: number; x: number }>();
+  private flying = new Map<number, { kind: 'huh' | 'hat' | 'snow'; by: number; x: number }>();
   private damage: number[] = [];
   private broken: number[] = [];
+  private shut: number[] = [];
   private last = new Map<string, number>();
   private count = 0;
   private birds = new Map<number, number>();
+  private bolts = new Map<number, number>();
 
   /** Forget everything, for a new race or screen. */
-  reset() { this.were = []; this.flying.clear(); this.damage = []; this.broken = []; this.last.clear(); this.birds.clear(); this.count = 0; }
+  reset() { this.were = []; this.flying.clear(); this.damage = []; this.broken = []; this.shut = []; this.last.clear(); this.birds.clear(); this.bolts.clear(); this.count = 0; }
 
   /** Call once per step. me is the racer this screen follows. */
   hear(world: World, me: number, platformX: (i: number) => number, count = 0): Heard[] {
@@ -75,14 +83,29 @@ export class Listener {
       this.birds.set(f.id, f.age);
     }
     for (const id of this.birds.keys()) if (!world.falcons.some((f) => f.id === id)) this.birds.delete(id);
+    // Thunder carries, so everyone hears it, softer for a strike far off
+    for (const b of world.storm.bolts) {
+      const age = this.bolts.get(b.id) ?? 0, lands = age < LIGHTNING.warn && b.age >= LIGHTNING.warn;
+      if (!age && b.kind !== 'far' && b.age < LIGHTNING.warn) say('weather/crackle', b.x, b.id);
+      if (lands) say(b.kind === 'far' || Math.abs(b.x - mine) > 420 ? 'weather/far-thunder' : 'weather/thunder', mine, b.id);
+      if (lands && b.kind === 'wood') say('weather/ignite', b.x, b.id);
+      if (lands && b.kind === 'keeper') say('weather/keeper-gone', mine, b.id);
+      this.bolts.set(b.id, b.age);
+    }
+    for (const id of this.bolts.keys()) if (!world.storm.bolts.some((b) => b.id === id)) this.bolts.delete(id);
     for (const h of hits) say(hitSound(h), h.x, h.to);
     for (const b of breaks) say('platforms/break', platformX(b.platform), b.platform);
     platforms.damage.forEach((n, i) => { if (n > (this.damage[i] ?? n)) say('platforms/crack', platformX(i), i); });
     platforms.broken.forEach((n, i) => { if (!n && this.broken[i]) say('platforms/grow-back', platformX(i), i); });
+    world.shut.forEach((n, i) => {
+      if (n > (this.shut[i] ?? n)) say('shops/shut', SHOPS[i].x + 40, i);
+      else if (!n && this.shut[i]) say('shops/open', SHOPS[i].x + 40, i);
+    });
     for (const [id, o] of this.flying) if (!projectiles.some((n) => n.id === id)) {
       this.flying.delete(id);
       const owner = fighters[o.by];
       if (o.kind === 'huh') say('ultimates/brad-huh/pop', o.x, id);
+      else if (o.kind === 'snow') say('shops/splat', o.x, id);
       else if (owner && !owner.gone) say(owner.hatless ? 'ultimates/dan-hatarang/break' : 'ultimates/dan-hatarang/catch', o.x, id);
     }
     const left = Math.ceil(count / 60);
@@ -91,7 +114,7 @@ export class Listener {
 
     this.count = count;
     this.were = fighters.map((p) => ({ ...p }));
-    this.damage = [...platforms.damage]; this.broken = [...platforms.broken];
+    this.damage = [...platforms.damage]; this.broken = [...platforms.broken]; this.shut = [...world.shut];
     for (const o of projectiles) this.flying.set(o.id, { kind: o.kind, by: o.by, x: o.x });
     return heard;
   }
@@ -101,9 +124,11 @@ export class Listener {
     if (p.reel && v.reel) this.reel(REEL.time - v.reel, REEL.time - p.reel, REEL.stop, p.rolled, 'max-win', (n) => say(n, mine));
     if (p.gone) {
       const minWin = v.owed === SYMBOLS && v.debt > 0 && v.debt <= REPEAT;
-      if (!v.gone && !caught) say(minWin ? 'ultimates/jewca-group-buy/min-win-out' : v.bleed && !p.bleed ? 'ultimates/aidan-scissors/bled-out' : 'movement/fall-in-pit', v.x);
+      if (!v.gone && v.burning) say('weather/burned', v.x);
+      else if (!v.gone && !caught) say(minWin ? 'ultimates/jewca-group-buy/min-win-out' : v.bleed && !p.bleed ? 'ultimates/aidan-scissors/bled-out' : 'movement/fall-in-pit', v.x);
       return;
     }
+    if (p.burning && !v.burning) say('weather/alight');
     // Moving
     if (p.airJumps < v.airJumps) say('movement/double-jump');
     else if (!p.stun && v.vy >= 0 && p.vy < -90 && p.action !== 'dunk') say('movement/jump');
@@ -128,6 +153,26 @@ export class Listener {
     }
     if (v.hoops && !p.hoops && !p.finished) say('ultimates/seb-hoops/change-back');
 
+    if (p.pen && !v.pen) say('ultimates/gio-pen/boost');
+    if (p.puff && v.puff && Math.floor((p.puff - 30) / 60) !== Math.floor((v.puff - 30) / 60)) say('ultimates/gio-pen/puff');
+    if (v.puff && !p.puff && !p.finished) say('ultimates/gio-pen/cough');
+    // only the one whose head is swimming hears that
+    if (own && p.haze && p.haze < PEN.haze && p.haze % 150 === 0) say('ultimates/gio-pen/haze');
+    if (own && v.haze && !p.haze && !p.finished) say('ultimates/gio-pen/clear');
+
+    // Shopping
+    if (own && p.browse === 1 && !v.browse) say('shops/browse');
+    if (p.served.length > v.served.length) say(p.raid > v.raid ? 'shops/busted' : p.boost > v.boost ? 'shops/jump-boost' : p.snow && !v.snow ? 'shops/snowballs' : 'shops/ghost-dash');
+    if (p.denied.length > v.denied.length || (p.evict && !v.evict)) say('shops/pew');
+    if (p.search && !v.search) say('shops/whistle');
+    // in time with the hands: every 12 frames once the officer is there
+    if (p.search && v.search && BANDITS.search - p.search >= 32 && Math.floor((BANDITS.search - p.search - 32) / 12) !== Math.floor((BANDITS.search - v.search - 32) / 12)) say('shops/pat');
+    if (v.search && !p.search && !p.gone) say('shops/move-along');
+    if (p.thrown > v.thrown) say('shops/throw');
+    if (v.frozen && !p.frozen && !p.gone) say('shops/thaw');
+    if (p.ghost && p.dash > v.dash) say('shops/ghosting');
+    if (own && !p.finished && ((v.boost && !p.boost) || (v.ghost && !p.ghost))) say('shops/worn-off');
+
     // Attacking
     const fresh = p.action !== v.action || p.actionFrame < v.actionFrame;
     if (p.action === 'punch' && fresh) say(PUNCHES[p.power]);
@@ -135,7 +180,7 @@ export class Listener {
     if (p.action === 'charge' && v.action === 'charge' && powerAt(p.actionFrame) > powerAt(v.actionFrame)) say(powerAt(p.actionFrame) === 2 ? 'attacks/charge-purple' : 'attacks/charge-red');
     const special = ULTS[p.character];
     if (special && p.action === 'ult') {
-      const at = special.kind === 'scissors' || special.kind === 'rhino' || special.kind === 'hoops' ? 2 : special.kind === 'slots' ? 1 : ULT_FRAMES[special.kind].hit;
+      const at = special.kind === 'scissors' || special.kind === 'rhino' || special.kind === 'hoops' || special.kind === 'pen' ? 2 : special.kind === 'slots' ? 1 : ULT_FRAMES[special.kind].hit;
       if (p.actionFrame >= at && (v.action !== 'ult' || v.actionFrame < at)) say(ULT_SOUNDS[special.kind], special.kind === 'slots' ? mine : p.x);
     }
     if (own && special && v.ultWait && !p.ultWait) say('ultimates/ready');

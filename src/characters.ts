@@ -20,6 +20,8 @@ export interface Look {
   grin?: boolean;
   /** What is on the front of the coat. */
   front?: 'emblem' | 'stripes' | 'scribble' | 'splash' | 'buttons' | 'tie' | 'target';
+  /** The cap is a police cap. */
+  uniform?: boolean;
   /** A long, pointed face. */
   pointed?: boolean;
 }
@@ -77,6 +79,11 @@ export const CHARACTERS = {
     skin: [0xe6b088, 0xf6c8a0, 0xbe7e60], hair: BLACK_HAIR, style: 'messy', glasses: 0x2a2140, front: 'buttons',
     coat: WHITE, trim: [0xf08a2c, 0xffb050, 0xb85c28], scarf: [0xf08a2c, 0xffb050, 0xb85c28], legs: NAVY,
   },
+  // DEV: temporary, to get to the end quickly. To remove it, delete everything marked DEV
+  Dev: {
+    skin: [0xb4e08a, 0xd4f4a8, 0x86b466], hair: [0x2fae7a, 0x5ce0a0, 0x1c7458], style: 'spiky', glasses: 0x2a2140, front: 'emblem',
+    coat: [0x2a2f4e, 0x3f466e, 0x1c2038], trim: [0x2fe0a0, 0x9cffd0, 0x1f9a74], scarf: [0x2fe0a0, 0x9cffd0, 0x1f9a74], legs: [0x2a2f4e, 0x3f466e, 0x1c2038],
+  },
 } satisfies Record<string, Look>;
 
 export type CharacterName = keyof typeof CHARACTERS;
@@ -88,7 +95,19 @@ const DUMMY: Look = {
   coat: [0xb07a4a, 0xc89459, 0x774c33], trim: [0xf0b13f, 0xffd978, 0xb9642c], scarf: [0x86382c, 0x9f4a35, 0x4f1f24], legs: [0x94623d, 0xb07a4a, 0x5b3a2c],
 };
 
+/** Behind the counter in every shop, for now. Only drawn, never in the race. */
+const KEEPER: Look = {
+  skin: [0xeab48a, 0xf8cca4, 0xc48264], hair: GREY, style: 'swept', beard: 'full', grin: true, front: 'buttons',
+  coat: [0x7f5a48, 0x9c735a, 0x5e3f38], trim: WHITE, scarf: [0xf6efe2, 0xffffff, 0xcfc3c0], legs: NAVY,
+};
+
+/** Police and border patrol. Only drawn, never in the race. */
+const OFFICER: Look = {
+  skin: [0xe6b088, 0xf6c8a0, 0xbe7e60], hair: BROWN_HAIR, style: 'cap', uniform: true, front: 'emblem',
+  coat: [0x2f54b0, 0x4f78d4, 0x223a80], trim: [0xf5bd3f, 0xffdc78, 0xcd8a2c], scarf: [0x292d52, 0x4b548a, 0x211a33], legs: NAVY,
+};
+
 /** Anything that can be drawn as a fighter. */
-export type SkinName = CharacterName | 'Dummy';
-export const SKINS: SkinName[] = [...ROSTER, 'Dummy'];
-export const lookOf = (name: SkinName): Look => (name === 'Dummy' ? DUMMY : CHARACTERS[name]);
+export type SkinName = CharacterName | 'Dummy' | 'Keeper' | 'Officer';
+export const SKINS: SkinName[] = [...ROSTER, 'Dummy', 'Keeper', 'Officer'];
+export const lookOf = (name: SkinName): Look => (name === 'Dummy' ? DUMMY : name === 'Keeper' ? KEEPER : name === 'Officer' ? OFFICER : CHARACTERS[name]);

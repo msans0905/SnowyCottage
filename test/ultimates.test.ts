@@ -4,7 +4,7 @@ import { ROSTER, type CharacterName } from '../src/characters.ts';
 import { hurtBox } from '../src/combat.ts';
 import { PLATFORMS, floorAt, groundAt } from '../src/level.ts';
 import { NO_INPUT, type Input } from '../src/physics.ts';
-import { BLEED, BUY, CONFUSED, DEBT, FALCONS, HAT, HOOPS, REEL, RHINO, SHIELD, SPIN, ULTS, falconLimit, reelAt, symbolFrom } from '../src/ultimates.ts';
+import { BLEED, BUY, CONFUSED, DEBT, FALCONS, HAT, HOOPS, PEN, REEL, RHINO, SHIELD, SPIN, ULTS, falconLimit, reelAt, symbolFrom } from '../src/ultimates.ts';
 import { chance } from '../src/chance.ts';
 import { createWorld, stepWorld, type World } from '../src/world.ts';
 
@@ -26,7 +26,7 @@ test('ultimates wait 5 seconds, and characters without one do nothing', () => {
   for (const name of ROSTER) {
     const w = ult(setup(name), 1), p = w.fighters[0];
     assert.equal(p.action, ULTS[name] ? 'ult' : 'none');
-    if (!ULTS[name] || ['Deez', 'Jewca', 'Seb'].includes(name)) continue;   // theirs last longer, see below
+    if (!ULTS[name] || ['Deez', 'Gio', 'Jewca', 'Seb'].includes(name)) continue;   // theirs last longer, see below
     assert.equal(p.ultWait, 300);
     run(w, 250, (i) => [{ ult: i % 4 < 2 }]); assert.equal(p.ults, 1);
     run(w, 60, (i) => [{ ult: i % 4 < 2 }]); assert.equal(p.ults, 2);
@@ -311,8 +311,8 @@ test('the star lasts 8 seconds, and jumps and dashes further', () => {
   assert.equal(n, HOOPS.time); assert.ok(lasts.fighters[0].ultWait > 200);
   const height = (w: World) => { const p = w.fighters[0], y = p.y; let top = y; for (let i = 0; i < 80; i++) { stepWorld(w, [press({ jump: i < 24 || (i > 25 && i < 60) })]); top = Math.min(top, p.y); } return y - top; };
   assert.ok(height(star()) > height(setup('Seb')) * 1.3);
-  const dash = (w: World) => { const p = w.fighters[0], { x } = p; for (let i = 0; i < 24; i++) stepWorld(w, [press({ right: i < 2 || (i > 4 && i < 7) })]); return p.x - x; };
-  assert.ok(dash(star()) > dash(setup('Seb')) * 1.4);
+  const dash = (w: World) => { const p = w.fighters[0], { x } = p; for (let i = 0; i < 90; i++) stepWorld(w, [press({ dash: i < 2 })]); return p.x - x; };
+  assert.ok(dash(star()) > dash(setup('Seb')) * 1.35);
 });
 
 test('his punches count one stage up', () => {
@@ -356,4 +356,38 @@ test('charging a punch does not slow the star, but still slows everyone else', (
   const runs = (w: World, punch: boolean) => { const p = w.fighters[0], { x } = p; for (let i = 0; i < 70; i++) stepWorld(w, [press({ right: true, punch })]); assert.equal(p.action, punch ? 'charge' : 'none'); return p.x - x; };
   assert.equal(runs(star(), true), runs(star(), false));
   assert.ok(runs(setup('Seb'), true) < runs(setup('Seb'), false) * 0.9);
+});
+
+// ---- Gio ----
+
+test('the pen makes Gio faster for 6 seconds', () => {
+  const gone = (use: boolean) => { const w = setup('Gio'), p = w.fighters[0]; run(w, 30, (i) => [{ ult: use && i < 2 }]); const { x } = p; run(w, 90, () => [{ right: true }]); return p.x - x; };
+  assert.ok(gone(true) > gone(false) * 1.25);
+  const w = setup('Gio'); let n = 0;
+  for (let i = 0; i < 420; i++) { stepWorld(w, [press({ ult: i < 2 })]); if (w.fighters[0].pen) n++; }
+  assert.equal(n, PEN.time); assert.ok(w.fighters[0].ultWait > 200);
+});
+
+test('whoever he passes puffs for 3 seconds, is slowed for 5 and sees a blur for 10', () => {
+  const w = setup('Gio', 60, 400), [gio, near, far] = w.fighters, n = { puff: 0, mellow: 0, haze: 0 };
+  let hits = 0, slow = 0, after = 0;
+  for (let i = 0; i < 760; i++) {
+    stepWorld(w, [press({ ult: i < 2, right: i > 24 && i < 80 }), press({ right: i > 100 && i % 240 < 120, left: i > 100 && i % 240 >= 120, punch: i % 9 < 2 && near.puff > 0 })]);
+    hits += w.hits.filter((h) => h.kind === 'pen').length;
+    for (const k of ['puff', 'mellow', 'haze'] as const) if (near[k]) n[k]++;
+    if (near.puff) assert.equal(near.action, 'none');
+    if (near.mellow && near.mellow < 280) slow = Math.max(slow, Math.abs(near.vx));
+    if (!near.mellow && near.haze) after = Math.max(after, Math.abs(near.vx));
+  }
+  assert.deepEqual([n.puff, n.mellow, n.haze], [180, 300, 600]);
+  assert.equal(hits, 1); assert.ok(!far.haze && !gio.haze);
+  assert.ok(slow > 20 && slow < 65 && after > 130, `${slow} then ${after}`);
+});
+
+test('a hit knocks the pen away but not the slowness, and rhinos are immune', () => {
+  const w = setup('Gio', 16); run(w, 40, (i) => [{ ult: i < 2 }]);
+  const p = w.fighters[1]; assert.ok(p.puff);
+  run(w, 12, (i) => [{ punch: i < 2 }]); assert.ok(!p.puff && p.mellow && p.haze);
+  const v = setup('Gio', 16); v.fighters[1].rhino = 200; v.fighters[1].guard = 2; run(v, 40, (i) => [{ ult: i < 2 }]);
+  assert.ok(!v.fighters[1].haze);
 });

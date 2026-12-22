@@ -1,3 +1,4 @@
+import { SNOWBALL } from './goods.ts';
 import { BODY, PUNCH, SMASH, fallOut, type Player, type Power } from './physics.ts';
 
 import { BLEED, CONFUSED, DUNK, HAT, HOOPS, SCISSORS, ULTS, ULT_FRAMES } from './ultimates.ts';
@@ -5,7 +6,7 @@ import { BLEED, CONFUSED, DUNK, HAT, HOOPS, SCISSORS, ULTS, ULT_FRAMES } from '.
 // Hitboxes and what a hit does. Pure, like physics.ts.
 
 export interface Box { x: number; y: number; w: number; h: number }
-export type AttackKind = 'punch' | 'smash' | 'scissors' | 'huh' | 'hat' | 'rhino' | 'falcon' | 'group' | 'dunk';
+export type AttackKind = 'punch' | 'smash' | 'scissors' | 'huh' | 'hat' | 'rhino' | 'falcon' | 'group' | 'dunk' | 'pen' | 'snow' | 'bolt';
 
 /** stun, slow and guard are frames; push and lift are speeds. */
 export interface Effect { stun: number; slow: number; push: number; lift: number }
@@ -20,8 +21,9 @@ export const EFFECTS = {
   scissors: { stun: 14, slow: 0, push: 70, lift: 70 },
   hat: { stun: HAT.stun, slow: 0, push: 50, lift: 70 },
   rhino: { stun: 60, slow: 0, push: 300, lift: 210 },
-} satisfies { punch: Effect[]; smash: Effect; scissors: Effect; hat: Effect; rhino: Effect };
-const effectOf = (kind: Exclude<AttackKind, 'huh' | 'falcon' | 'group' | 'dunk'>, power: Power): Effect => (kind === 'punch' ? EFFECTS.punch[power] : EFFECTS[kind]);
+  bolt: { stun: 80, slow: 60, push: 45, lift: 130 },
+} satisfies { punch: Effect[]; smash: Effect; scissors: Effect; hat: Effect; rhino: Effect; bolt: Effect };
+const effectOf = (kind: Exclude<AttackKind, 'huh' | 'falcon' | 'group' | 'dunk' | 'pen' | 'snow'>, power: Power): Effect => (kind === 'punch' ? EFFECTS.punch[power] : EFFECTS[kind]);
 /** Immunity left over once a stun wears off. */
 const GUARD = 24;
 
@@ -81,11 +83,19 @@ export function resolve(fighters: Player[]): { strikes: Strike[]; hits: Hit[] } 
 export function applyHit(p: Player, kind: AttackKind, power: Power, away: number) {
   if (kind === 'huh') { p.confused = CONFUSED; return; }
   if (kind === 'dunk') { fallOut(p); return; }
-  if (kind === 'falcon' || kind === 'group') return;   // see specials.ts
+  if (kind === 'falcon' || kind === 'group' || kind === 'pen') return;   // see specials.ts
+  if (kind === 'snow') {
+    if (p.action === 'ult') p.reel = 0;
+    p.frozen = SNOWBALL.frozen; p.vx = p.vy = 0; p.puff = 0;
+    p.action = 'none'; p.actionFrame = 0; p.dash = 0; p.buffer = 0; p.queued = 0;
+    return;
+  }
+  p.frozen = 0;   // any other blow breaks the ice
   if (kind === 'scissors') { p.bald = true; p.still = 0; if (!p.bleed) p.bleed = BLEED.time; }
   const e = effectOf(kind, power);
   p.stun = Math.max(p.stun, e.stun); if (e.slow) p.slow = Math.max(p.slow, e.stun + e.slow); p.guard = p.stun + GUARD;
   p.vx = away * e.push; p.vy = -e.lift; p.grounded = false;
+  p.puff = 0;   // knocked out of their hands
   if (p.action === 'ult') p.reel = 0;   // knocked off the lever
-  p.action = 'none'; p.actionFrame = 0; p.dash = 0; p.tap = 0; p.buffer = 0; p.queued = 0;
+  p.action = 'none'; p.actionFrame = 0; p.dash = 0; p.buffer = 0; p.queued = 0;
 }

@@ -1,4 +1,5 @@
-import { buildingWidth, type BuildingSpec } from '../buildings.ts';
+import { buildingWidth, storey, type BuildingSpec } from '../buildings.ts';
+import { GOOD_COLOURS, goodIcon, stamp } from './goods.ts';
 import { COOL_STONE, DOORS, LEAVES, OAK, OUTLINE, SNOW, WARM_STONE, WOOD, icicles, logs, planks, plaster, puff, snowCap, stone, type Circle } from './materials.ts';
 import { Surface, clamp, fbm, hash, lerp, mix, noise, pick, type Shade } from './surface.ts';
 
@@ -15,11 +16,13 @@ export interface Sprite {
 }
 
 const PAD = 18, TOP = 40, BELOW = 8;
+/** Blocks of ice, for the shop built of them. */
+const ICE_BLOCKS = [0x6fb2dc, 0x8cc8e8, 0xa8dbf2, 0xc4ebfa, 0xe2f7ff];
 const LIT = [0xffb347, 0xffcf6b, 0xffe59a, 0xfff3c4];
 
-interface Paint { s: Surface; glow: Surface; lights: Sprite['lights'] }
+export interface Paint { s: Surface; glow: Surface; lights: Sprite['lights'] }
 
-function pane(p: Paint, x: number, y: number, seed: number) {
+export function pane(p: Paint, x: number, y: number, seed: number) {
   p.s.set(x, y, pick([0x2c4a86, 0x3b64a8, 0x5486c9, 0x86b6e6], 0.2 + fbm(x / 4 + y / 5, y / 6, seed) * 0.9));
   p.glow.set(x, y, pick(LIT, 0.1 + fbm(x / 5, y / 5, seed) * 0.95));
 }
@@ -89,6 +92,75 @@ function snowSlope(s: Surface, left: (t: number) => number, right: (t: number) =
   }
 }
 
+/** Everything that turns a house into a shop: an open counter upstairs, a glowing sign, a poster, an awning and a garden. */
+function shopFront(p: Paint, b: BuildingSpec, apex: number, eave: number, ledge: number, base: number, x1: number) {
+  const street = !b.counter, floor2 = street ? base : ledge;
+  const { s, glow } = p, good = b.sells!, [lit, bright, mid, deep] = GOOD_COLOURS[good], { seed } = b;
+  const shine = (icon: Surface, x: number, y: number) => { stamp(s, icon, x, y); stamp(glow, icon, x, y); };
+  // the room upstairs: warm boards, shelves of bottles, a lamp
+  const l = apex - 25, w = 50, top = eave + 7, room = planks(WOOD, seed, 6, false);
+  s.rect(l - 3, top - 2, w + 6, floor2 - top + 2, planks(OAK, seed, 3));
+  s.rect(l, top, w, floor2 - top, (x, y) => mix(room(x, y), 0x2a1c3c, 0.42 + Math.abs(x - apex) / 90));
+  glow.rect(l, top, w, floor2 - top, (x, y) => mix(0xffb858, 0x7a3a30, clamp(Math.hypot(x - apex, (y - top - 6) * 1.2) / 34)));
+  for (const y of [top + 13, top + 23]) for (const x of [l + 1, l + w - 14]) {
+    s.rect(x, y, 13, 2, OAK[3]); glow.rect(x, y, 13, 2, OAK[2]);
+    for (let i = 0; i < 4; i++) { const h = 3 + Math.floor(hash(i, x + y, seed) * 4), c = [bright, mid, lit, 0xf5bd3f][(i + (y & 3)) % 4]; for (const g of [s, glow]) { g.rect(x + 1 + i * 3, y - h, 2, h, c); g.set(x + 1 + i * 3, y - h, SNOW[0]); } }
+  }
+  // striped awning over the counter
+  for (let x = l - 7; x < l + w + 7; x++) {
+    const n = Math.floor((x - l + 7) / 6), long = 8 + ((x - l + 7) % 6 > 0 && (x - l + 7) % 6 < 5 ? 2 : 0);
+    for (let j = 0; j < long; j++) s.set(x, top - 4 + j, mix(n & 1 ? SNOW[1] : mid, OUTLINE, j > long - 3 ? 0.3 : 0.05));
+  }
+  snowCap(s, l - 9, l + w + 9, top - 3, 5, seed + 40);
+  // the sign: its picture, big and glowing, where other houses have a window
+  const sx = apex, sy = Math.round(eave - b.roof * 0.36);
+  for (let y = -14; y <= 14; y++) for (let x = -14; x <= 14; x++) {
+    const d = Math.hypot(x, y);
+    if (d < 14.3) s.set(sx + x, sy + y, d > 12.6 ? OAK[x + y < 0 ? 4 : 1] : d > 11 ? mid : mix(0x241c44, deep, clamp(1 - d / 12) * 0.8));
+    if (d < 12.6) glow.set(sx + x, sy + y, d > 11 ? bright : mix(0x241c44, mid, clamp(1 - d / 12)), 200);
+  }
+  const big = goodIcon(good, 8); shine(big, sx - (big.w >> 1), sy - (big.h >> 1));
+  snowCap(s, sx - 11, sx + 12, sy - 11, 4, seed + 41);
+  // a poster in the window by the door, unless the counter is there
+  if (!street) {
+  const small = goodIcon(good, 5), px = apex - 27, py = base - 37;
+  s.rect(px - 1, py - 1, 19, 22, WOOD[1]); s.rect(px, py, 17, 20, (x, y) => mix(0xf6ead0, 0xd8b888, noise(x / 4, y / 4, seed) * 0.6)); glow.rect(px, py, 17, 20, 0xf6d8a0);
+  s.rect(px + 3, py + 16, 11, 1, WOOD[2]); s.rect(px + 5, py + 18, 7, 1, WOOD[3]); shine(small, px + 8 - (small.w >> 1), py + 7 - (small.h >> 1));
+  snowCap(s, px - 3, px + 20, py - 1, 4, seed + 42);
+  }
+  // the tall one has a floor between the door and the counter
+  if (b.counter! > 60) for (const x of [apex - 19, apex + 8]) windowAt(p, x, floor2 + 13, 11, 14, seed + x, {});
+  // cloth hanging below the balcony, or either side of the counter
+  for (const x of street ? [apex - 38, apex + 29] : [apex - 36, apex + 27]) for (let y = 0; y < 25; y++) for (let i = 0; i < 9; i++) if (y < 20 || Math.abs(i - 4) > y - 21) s.set(x + i, (street ? eave + 9 : floor2 + 7) + y, i === 0 ? bright : i > 6 ? deep : mid);
+  if (good === 'snow') {
+    // long icicles off the awning's ends, and crystals instead of a garden
+    icicles(s, l - 8, l + 4, () => top + 5, 26, seed + 43); icicles(s, l + w - 4, l + w + 8, () => top + 5, 26, seed + 44);
+    for (const [x, h, half, lean] of [[x1 + 7, 13, 3, -0.2], [x1 + 16, 21, 4, 0.05], [x1 + 26, 15, 3, 0.25], [x1 + 35, 10, 2, 0.1]]) for (let j = 0; j < h; j++) {
+      const n = j > h * 0.65 ? half * (1 - (j - h * 0.65) / (h * 0.35)) : half;
+      for (let i = Math.round(-n); i <= n; i++) { const c = i < -n * 0.3 ? lit : i < n * 0.4 ? bright : mid; s.set(x + lean * j + i, base - j, c); glow.set(x + lean * j + i, base - j, c, 150); }
+    }
+    p.lights.push({ x: sx, y: sy, r: 46 }, { x: apex, y: top + 14, r: 52 });
+    return;
+  }
+  if (good === 'police') {
+    // traffic cones instead of a garden
+    for (const [x, h] of [[x1 + 7, 11], [x1 + 20, 15], [x1 + 34, 11]]) {
+      for (let j = 0; j < h; j++) { const n = Math.round(1 + ((h - j) / h) * 4); for (let i = -n; i <= n; i++) s.set(x + i, base - j, (j > h * 0.35 && j < h * 0.6) ? SNOW[i < 0 ? 0 : 2] : i < 0 ? 0xff9c4a : i > n * 0.5 ? 0xbf5628 : 0xf07c2e); }
+      snowCap(s, x - 7, x + 8, base, 3, seed + x);
+    }
+    p.lights.push({ x: sx, y: sy, r: 46 }, { x: apex, y: top + 14, r: 52 });
+    return;
+  }
+  // the garden: glowing arrow sprouts, or small wisps on stakes
+  for (let i = 0; i < 3; i++) {
+    const x = x1 + 3 + i * 12, h = 9 + (i % 2) * 5, bud = goodIcon(good, 3);
+    s.rect(x + 5, base - h, 1, h, good === 'jump' ? 0x365536 : WOOD[1]);
+    if (good === 'jump') { s.rect(x + 3, base - 4, 2, 1, 0x7f9440); s.rect(x + 6, base - 6, 2, 1, 0x7f9440); }
+    shine(bud, x + 5 - (bud.w >> 1), base - h - 7);
+  }
+  p.lights.push({ x: sx, y: sy, r: 46 }, { x: apex, y: top + 14, r: 52 }, { x: x1 + 20, y: base - 12, r: 30 });
+}
+
 export function paintBuilding(b: BuildingSpec): Sprite & { width: number } {
   const w = buildingWidth(b), W = w + PAD * 2, H = b.wall + b.roof + TOP + BELOW;
   const s = new Surface(W, H), glow = new Surface(W, H);
@@ -115,15 +187,17 @@ export function paintBuilding(b: BuildingSpec): Sprite & { width: number } {
 
   // Gable front
   const plain = plaster(seed), brick = stone(WARM_STONE, seed + 8), log = logs(seed);
-  const floor2 = b.wall > 70 ? eave + Math.round(b.wall * 0.42) : eave;
+  const floor2 = (b.counter ?? b.wall - 70) > 0 ? base - storey(b) : eave, trade = b.sells && GOOD_COLOURS[b.sells];
+  const blocks = stone(ICE_BLOCKS, seed + 5, 10, 17);
   const skin: Shade = (x, y) => {
-    if (b.front === 'log') return log(x, y);
+    if (b.sells === 'snow') return y > base - 9 ? brick(x, y) : mix(blocks(x, y), 0xf4fdff, fbm((x + y) / 9, (y - x) / 14, seed) > 0.6 ? 0.45 : 0);
+    if (b.front === 'log') return trade ? mix(log(x, y), trade[1], b.sells === 'police' ? 0.5 : 0.3) : log(x, y);
     if (y > base - 9) return brick(x, y);
     if (b.front === 'stone' && y > floor2) return brick(x, y);
     // stone corners and a few patches where the plaster has fallen off
     if (y > floor2 && (x < x0 + 10 + (Math.floor(y / 7) & 1) * 4 || x > x1 - 8 - (Math.floor(y / 7) & 1) * 4)) return brick(x, y);
     if (y > floor2 && fbm(x / 9, y / 6, seed + 4) > 0.74) return brick(x, y);
-    return plain(x, y);
+    return trade ? mix(plain(x, y), trade[b.sells === 'ghost' ? 2 : 1], b.sells === 'ghost' ? 0.6 : b.sells === 'police' ? 0.68 : 0.42) : plain(x, y);
   };
   for (let x = x0 + 4; x < x1; x++) for (let y = Math.max(ridgeY + 4, Math.round(roofY(x))); y < base; y++) {
     const shadow = clamp(1 - (y - roofY(x)) / 13) * 0.42;
@@ -145,17 +219,20 @@ export function paintBuilding(b: BuildingSpec): Sprite & { width: number } {
   const doorW = b.half > 50 ? 22 : 17, doorH = b.half > 50 ? 38 : 31;
   const doorX = b.half > 50 ? Math.round(apex - doorW / 2) : Math.round(apex + 5);
   const gw = b.half > 50 ? 17 : 13;
-  windowAt(p, Math.round(apex - gw / 2), Math.round(eave - b.roof * 0.47), gw, b.half > 50 ? 27 : 20, seed + 3, { arch: true });
+  if (!b.sells) windowAt(p, Math.round(apex - gw / 2), Math.round(eave - b.roof * 0.47), gw, b.half > 50 ? 27 : 20, seed + 3, { arch: true });
   if (b.half > 50) {
     windowAt(p, x0 + 15, base - 35, 12, 15, seed + 4, { box: true });
     windowAt(p, x1 - 24, base - 35, 12, 15, seed + 5, { box: true });
-  } else windowAt(p, x0 + 14, base - 37, 12, 15, seed + 4, { box: true });
-  if (b.wall > 70 && b.half <= 50) for (const wx of [x0 + 15, x1 - 27]) windowAt(p, wx, eave + 13, 11, 14, seed + wx, {});
-  doorAt(p, doorX, base - 3, doorW, doorH, DOORS[b.door], seed + 6);
+  } else if (!b.sells) windowAt(p, x0 + 14, base - 37, 12, 15, seed + 4, { box: true });
+  if (b.wall > 70 && b.half <= 50 && !b.sells) for (const wx of [x0 + 15, x1 - 27]) windowAt(p, wx, eave + 13, 11, 14, seed + wx, {});
+  const street = b.counter === 0;   // the counter is where the door would be
+  if (!street) doorAt(p, doorX, base - 3, doorW, doorH, DOORS[b.door], seed + 6);
   for (let wx = x1 + 11; wx + 16 < wallR; wx += 32) {
     windowAt(p, wx, base - (b.wall > 70 ? 42 : 36), 11, 14, seed + wx, { shutters: true });
     if (b.wall > 78) windowAt(p, wx, eave + 15, 11, 13, seed + wx + 1, {});
   }
+
+  if (b.sells) shopFront(p, b, apex, eave, floor2, base, x1);
 
   // Ivy climbing the corner
   if (b.ivy) {
@@ -190,7 +267,7 @@ export function paintBuilding(b: BuildingSpec): Sprite & { width: number } {
   // Front edges of the roof: bargeboard, then a thick roll of snow
   for (let x = x0 - 8; x < x1 + 5; x++) {
     const y = Math.round(roofY(x));
-    for (let j = 0; j < 6; j++) s.set(x, y + 1 + j, j === 5 ? OUTLINE : j === 0 ? WOOD[1] : WOOD[x % 7 === 0 ? 1 : 3 - (j >> 1)]);
+    for (let j = 0; j < 6; j++) s.set(x, y + 1 + j, j === 5 ? OUTLINE : j === 0 ? WOOD[1] : trade ? trade[x % 7 === 0 ? 3 : 2] : WOOD[x % 7 === 0 ? 1 : 3 - (j >> 1)]);
     const thick = 9 + noise(x / 5, 0, seed + 20) * 4;
     for (let j = 0; j < thick; j++) s.set(x, y + 1 - j, j < 1 ? SNOW[4] : j < 3 ? SNOW[3] : j < 5 && x > apex ? SNOW[2] : j > thick - 3 || x < apex ? SNOW[0] : SNOW[1]);
   }
@@ -201,8 +278,8 @@ export function paintBuilding(b: BuildingSpec): Sprite & { width: number } {
     const lx = x1 + hash(i, 8, seed) * side * 0.7, ly = ridgeY + 14 + hash(i, 9, seed) * b.roof * 0.55;
     s.rect(lx, ly, 3, 1, 0xc9683a); s.rect(lx + 1, ly - 1, 1, 3, 0xa84a30);
   }
-  snowCap(s, x0 - 5, doorX - 9, base + 2, 7, seed + 30);
-  snowCap(s, doorX + doorW + 9, wallR + 6, base + 2, 8, seed + 31);
+  snowCap(s, x0 - 5, street ? apex - 27 : doorX - 9, base + 2, 7, seed + 30);
+  snowCap(s, street ? apex + 28 : doorX + doorW + 9, wallR + 6, base + 2, 8, seed + 31);
 
   for (const l of p.lights) { l.x -= PAD; l.y -= base; }
   return { img: s.toCanvas(), glow: glow.toCanvas(), ox: PAD, oy: base, lights: p.lights, smoke: { x: chX + 9 - PAD, y: chTop - 5 - base }, width: w };

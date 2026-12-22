@@ -32,7 +32,7 @@ test('every sound has a file and a line in the guide, and every file is used', (
 
 test('each move makes its own sound once', () => {
   assert.deepEqual(hear(setup('Mass'), 90, (i) => ({ jump: i < 10 || (i > 20 && i < 30) })), ['movement/jump', 'movement/double-jump', 'movement/land']);
-  assert.deepEqual(hear(setup('Mass'), 30, (i) => ({ right: i < 2 || (i > 4 && i < 7) })), ['movement/dash']);
+  assert.deepEqual(hear(setup('Mass'), 30, (i) => ({ dash: i < 2 })), ['movement/dash']);
   assert.deepEqual(hear(setup('Mass'), 60, (i) => ({ jump: i < 10, down: i === 20 })), ['movement/jump', 'attacks/smash-dive', 'attacks/smash-land']);
   assert.deepEqual(hear(setup('Mass', 20), 30, (i) => ({ punch: i < 2 })).slice(0, 2), ['attacks/punch', 'attacks/hit']);
   assert.deepEqual(hear(setup('Mass'), 110, (i) => ({ punch: i < 80 })), ['attacks/charge-red', 'attacks/charge-purple', 'attacks/punch-purple']);
@@ -95,9 +95,17 @@ test('the star dribbles, grunts and dunks', () => {
 });
 
 test('the star also grunts when he runs, dashes and is hit', () => {
-  const w = setup('Seb', 60), all = hear(w, 300, (i) => ({ ult: i < 2, right: (i > 40 && i < 44) || i > 47 }));
+  const w = setup('Seb', 60), all = hear(w, 300, (i) => ({ ult: i < 2, right: i > 47, dash: i > 47 && i < 50 }));
   assert.equal(all.filter((n) => n.endsWith('grunt-dash')).length, 1);
   assert.ok(all.filter((n) => n.endsWith('grunt-run')).length >= 2);
   const v = setup('Seb', 60); v.fighters[0].hoops = 400; hear(v, 2); const l = new Listener();
   l.hear(v, 0, () => 0); v.fighters[0].stun = 20; assert.ok(l.hear(v, 0, () => 0).some((h) => h.name.endsWith('grunt-hurt')));
+});
+
+test('the pen is heard, and the haze only by the one in it', () => {
+  const go = (me: number) => hear(setup('Gio', 60), 720, (i) => ({ ult: i < 2, right: i > 24 && i < 60 }), me).filter((n) => n.includes('gio-pen')).map((n) => n.split('/').at(-1)!);
+  const theirs = go(1), his = go(0), count = (all: string[], n: string) => all.filter((k) => k === n).length;
+  for (const n of ['inhale', 'boost', 'passed', 'cough', 'clear']) assert.equal(count(theirs, n), 1, n);
+  assert.equal(count(theirs, 'puff'), 3); assert.equal(count(theirs, 'haze'), 3);
+  assert.ok(!his.includes('haze') && !his.includes('clear') && his.includes('cough'));
 });

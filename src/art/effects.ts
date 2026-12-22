@@ -1,7 +1,9 @@
+import { goodIcon } from './goods.ts';
 import { OUTLINE, SNOW } from './materials.ts';
 import { drawText } from './font.ts';
 import { ballFrames, hatFrames } from './player.ts';
-import { Surface, pick } from './surface.ts';
+import { paintStink } from './stink.ts';
+import { Surface, clamp, noise, pick } from './surface.ts';
 
 // Hits are snow, ice and sparks. No outline here: that is kept for racers and platforms.
 
@@ -97,6 +99,49 @@ function star() {
   return s;
 }
 
+/** A thrown snowball, in two turns. */
+function snowball(turn: number) {
+  const s = new Surface(13, 13);
+  for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) if (x * x + y * y < 27) s.set(6 + x, 6 + y, (x * (turn ? 3 : 5) + y * 7 + 50) % 11 === 0 ? 0xb4c8ee : x + y < -2 ? 0xffffff : x + y > 3 ? 0x8ea6da : 0xd8e4fa);
+  s.outline(0x3a66a2);
+  return s;
+}
+
+/** The block of ice round someone frozen. See-through, so they show inside. */
+function iceBlock(w: number, h: number) {
+  const s = new Surface(w + 4, h + 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const e = Math.min(x, w - 1 - x), cut = Math.max(0, 5 - y) + Math.max(0, y - h + 4);
+    if (e < cut) continue;
+    const rim = e === cut || y === 0 || y === h - 1, shine = (x + y * 0.7) % 23 < 4 && x < w * 0.7;
+    s.set(2 + x, 2 + y, rim ? (x < w / 2 || y === 0 ? 0xf4fdff : 0x4a8bc4) : shine ? 0xf4fdff : x > w * 0.72 ? 0x68b2de : 0x98d6f0, rim ? 255 : shine ? 130 : 62);
+  }
+  for (let x = 4; x < w; x++) if ((x * 7) % 5 < 3) s.set(2 + x, 2, 0xffffff);
+  s.outline(0x3a66a2);
+  return s;
+}
+
+const FLAME = [0xfff2b8, 0xffcf6b, 0xf0a048, 0xe87e34, 0xd0413c];
+/** Flames licking upward, in a loop of six. Round ones stand behind a racer; the others fill a strip. */
+/** loose: ragged underneath too, for flames that do not stand on the ground. */
+function fire(w: number, h: number, seed: number, round: boolean, loose = false) {
+  return Array.from({ length: 6 }, (_, k) => {
+    const s = new Surface(w, h), a = k / 6 * Math.PI * 2;
+    for (let x = 0; x < w; x++) {
+      const u = Math.abs((x + 0.5) / w * 2 - 1), shape = round ? 1 - u ** 2.4 : 0.8, tall = h * shape * clamp(0.3 + noise(x / 2.8 + Math.cos(a) * 0.9, 4 + Math.sin(a) * 1.6, seed) * 0.95);
+      for (let j = loose ? Math.round(h * (0.08 + u * 0.2 + noise(x / 2.2, 9 + k, seed + 2) * 0.32)) : 0; j < tall; j++) s.set(x, h - 1 - j, pick(FLAME, clamp(j / tall * 0.75 + (round ? u * 0.35 : 0) + (noise(x / 2, j / 3 - k, seed + 1) - 0.5) * 0.3)));
+    }
+    return s.toCanvas();
+  });
+}
+
+/** The small flame beside a streak. */
+function flameIcon(turn: number) {
+  const s = new Surface(9, 12), rows = turn ? [1, 1, 2, 3, 5, 6, 7, 7, 5, 3] : [1, 2, 2, 4, 5, 7, 7, 7, 5, 3], lean = turn ? [1, 1, 0, 0, 0, 0, 0, 0, 0, 0] : [-1, -1, -1, 0, 0, 0, 0, 0, 0, 0];
+  rows.forEach((n, y) => { for (let i = 0; i < n; i++) { const x = 4 - (n >> 1) + i + lean[y], core = Math.min(i, n - 1 - i) + (y - 4) * 0.4; s.set(x, y + 1, core > 3 ? FLAME[0] : core > 1.6 ? FLAME[1] : core > 0.4 ? FLAME[2] : FLAME[4]); } });
+  return s.toCanvas();
+}
+
 export function paintEffects() {
   const powers = [0, 1, 2];
   return {
@@ -106,12 +151,17 @@ export function paintEffects() {
     fist: powers.map((n) => [3, 4].map((r) => fist(r, n).toCanvas())),
     sparks: SPARK,
     wave: [wave(16, 9), wave(27, 12), wave(37, 8)].map((s) => s.toCanvas()),
+    stink: paintStink(),
     star: star().toCanvas(),
+    blaze: fire(34, 40, 5, true), bigBlaze: fire(62, 62, 6, true), embers: fire(46, 17, 7, false), flames: fire(34, 24, 9, false), crown: fire(34, 40, 11, true, true), flame: [flameIcon(0), flameIcon(1)],
     scissors: [true, false].map((open) => { const s = scissors(open); return { right: s.toCanvas(), left: s.toCanvas(true) }; }),
     huh: { right: huh(1), left: huh(-1) },
     hat: hatFrames(),
     ball: ballFrames(),
     hoop: hoop().toCanvas(),
     plus: plus().toCanvas(),
+    goods: { jump: goodIcon('jump', 4).toCanvas(), ghost: goodIcon('ghost', 4).toCanvas(), snow: goodIcon('snow', 4).toCanvas(), police: goodIcon('police', 4).toCanvas() },
+    snowball: [0, 1].map((n) => snowball(n).toCanvas()),
+    ice: { small: iceBlock(28, 40).toCanvas(), big: iceBlock(38, 54).toCanvas() },
   };
 }

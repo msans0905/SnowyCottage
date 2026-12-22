@@ -1,21 +1,21 @@
 import type { Player } from './physics.ts';
 import { overlaps, type Box, type Strike } from './combat.ts';
-import { PLATFORMS, groundAt, type Platform } from './level.ts';
+import { PLATFORMS, groundAt, shopLook, type Platform } from './level.ts';
 
 // Platforms that attacks can break. Pure, like physics.ts.
 
 /** Both lists go by position in PLATFORMS and have no gaps, so they can be sent as they are. */
 export interface PlatformState {
-  /** Frames until each platform is back. 0 is standing. */
+  /** Frames until each platform is back. 0 is standing, and -1 is not in this race at all. */
   broken: number[];
   /** Damage taken so far, out of TOUGHNESS. */
   damage: number[];
 }
-export const newPlatforms = (): PlatformState => ({ broken: PLATFORMS.map(() => 0), damage: PLATFORMS.map(() => 0) });
+export const newPlatforms = (seed: number): PlatformState => ({ broken: PLATFORMS.map(({ part }) => (part && shopLook(seed, part.shop) !== part.look ? -1 : 0)), damage: PLATFORMS.map(() => 0) });
 
 /** Three punches of any power, or one down smash. */
 export const TOUGHNESS = 3;
-const DAMAGE = { punch: 1, smash: TOUGHNESS, scissors: 0, huh: 0, hat: 0, rhino: 0, falcon: 0, group: 0, dunk: 1 };
+const DAMAGE = { punch: 1, smash: TOUGHNESS, scissors: 0, huh: 0, hat: 0, rhino: 0, falcon: 0, group: 0, dunk: 1, pen: 0, snow: 0, bolt: 0 };
 /** Broken pieces return, so the road is never cut for good. */
 export const REGROW = 360;
 
@@ -41,7 +41,7 @@ export function touches(s: Strike, f: Platform) {
 export function stepPlatforms(state: PlatformState, strikes: Strike[], fighters: Player[]): Break[] {
   const { broken, damage } = state, breaks: Break[] = [];
   PLATFORMS.forEach((f, i) => {
-    if (broken[i]) { broken[i]--; return; }
+    if (broken[i]) { if (broken[i] > 0) broken[i]--; return; }
     if (!breakable(f)) return;
     for (const s of strikes) {
       const { chipped } = fighters[s.by];

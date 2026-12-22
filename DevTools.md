@@ -10,7 +10,7 @@ cd ~/SnowyCottage && npm run party
 
 1. The game opens in your browser. If macOS asks about incoming connections, click **Allow**.
 2. Friends join the **same Wi-Fi** and type the address shown at the bottom of your screen into their browser, including the `http://`.
-3. Everyone picks a racer, then you press **Space** to start.
+3. Everyone picks a racer and presses **Space** to lock it in (on a phone, tap the racer again). Once everyone has, you press **Space** again to start.
 
 Keep Terminal open, the lid open and your Mac plugged in. If you close it, the party ends for everyone.
 
@@ -19,6 +19,18 @@ Keep Terminal open, the lid open and your Mac plugged in. If you close it, the p
 ```
 cd ~/SnowyCottage && npm run play
 ```
+
+## Get to the end quickly
+
+Pick **Dev**, start, and press **Shift** to fly. Arrows steer, and Shift again lands. In a party, only your Mac can pick Dev.
+
+When playing alone with `npm run dev`, you can add these to the address, joined with `&`:
+
+- `?time=day`, `evening` or `night`
+- `?weather=clear`, `snow`, `rain` or `storm`
+- `?losses=1` to smell as if you came last
+
+For example: `?time=night&weather=storm`
 
 ## Listen to the sound effects
 

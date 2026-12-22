@@ -1,5 +1,6 @@
 import { lookOf, type SkinName, type HairStyle, type Look } from '../characters.ts';
 import { OUTLINE } from './materials.ts';
+import { FILTH } from './stink.ts';
 import { Surface, mix } from './surface.ts';
 
 export type Pose = 'idle' | 'run' | 'rise' | 'fall' | 'cheer' | 'charge' | 'punch' | 'smash' | 'land' | 'dash' | 'hurt' | 'shout';
@@ -47,7 +48,7 @@ export const PLAYER_W = 46, PLAYER_H = 40, PLAYER_FOOT = 37;
 
 /** One frame, facing right. */
 /** What a racer has lost: hair to the scissors, or the cap that was thrown. */
-export interface Missing { bald: boolean; hatless: boolean; rhino?: number; hoops?: number }
+export interface Missing { bald: boolean; hatless: boolean; rhino?: number; hoops?: number; losses?: number }
 const HIDE = [0x918eb4, 0xb4b2d0, 0x656288], HORN = [0xf6efe2, 0xd8c8b4];
 
 /** Where the feet and hands go: x from the middle, height off the floor. */
@@ -148,7 +149,7 @@ function starFrame(pose: Pose, i: number, bald: boolean) {
   return s;
 }
 
-function frame(look: Look, pose: Pose, i: number, { bald, hatless, rhino, hoops }: Missing) {
+function frame(look: Look, pose: Pose, i: number, { bald, hatless, rhino, hoops, losses }: Missing) {
   if (hoops) return starFrame(pose, i, bald);
   const { coat, trim, scarf, hair } = look, skin = rhino ? HIDE : look.skin, legs = rhino ? HIDE : look.legs;
   const s = new Surface(PLAYER_W, PLAYER_H), cx = PLAYER_W >> 1, floor = PLAYER_FOOT;
@@ -180,6 +181,11 @@ function frame(look: Look, pose: Pose, i: number, { bald, hatless, rhino, hoops 
     s.rect(x - w, y, w * 2 + 1, 1, white ? 0xf6efe2 : coat[0]); s.rect(x - w, y, 2, 1, white ? 0xcfc3c0 : coat[2]); s.rect(x + w - 2, y, 2, 1, white ? 0xffffff : coat[1]);
   }
   s.rect(cx - 6, hip + 1, 13, 2, trim[0]); s.rect(cx - 6, hip + 2, 5, 1, trim[2]);
+  if (losses && !rhino) {
+    // an accident: a sagging, stained seat, and some of it down the leg
+    s.rect(cx - 8, hip - 1, 4, 5, FILTH[2]); s.rect(cx - 9, hip, 1, 3, FILTH[2]); s.rect(cx - 8, hip - 1, 2, 2, FILTH[0]); s.rect(cx - 6, hip + 1, 4, 3, FILTH[1]);
+    s.rect(cx - 7, hip + 4, 3, 1, FILTH[3]); s.rect(cx - 4, hip + 4, 1, 2, FILTH[2]);
+  }
   const px = cx + lean;
   if (look.front === 'buttons') { s.rect(px + 1, top + 5, 1, 2, coat[2]); s.rect(cx + 2, top + 9, 1, 2, coat[2]); }
   if (look.front === 'emblem') { s.rect(px + 2, top + 5, 2, 3, 0xffffff); s.set(px + 1, top + 6, 0xffffff); }
@@ -208,6 +214,7 @@ function frame(look: Look, pose: Pose, i: number, { bald, hatless, rhino, hoops 
   if (pose === 'hurt') { s.rect(hx + 1, hy + 5, 5, 3, skin[0]); s.rect(hx + 1, hy + 6, 2, 1, OUTLINE); s.rect(hx + 5, hy + 6, 1, 1, OUTLINE); }
   // hair
   const paint: Record<string, number> = { '#': hair[0], '+': hair[1], '-': hair[2], C: 0x2f62c0, c: 0x4f86dc, D: look.style === 'sack' ? scarf[0] : 0x24468c, G: 0x2c8a5c, W: 0xf1f6ff, Y: 0xf5bd3f };
+  if (look.uniform) Object.assign(paint, { C: 0x2b3f86, c: 0x4f6cc0, D: 0x1f2c62, G: 0x211a33, W: 0x4f6cc0 });
   const cap = look.style === 'cap', style = cap && hatless ? 'curly' : look.style;
   if (bald) {
     // a bare, shiny head
@@ -217,6 +224,7 @@ function frame(look: Look, pose: Pose, i: number, { bald, hatless, rhino, hoops 
   // cut hair leaves a cap or a sack where it was
   const kept = look.style === 'sack' ? '#+-D' : cap && !hatless ? 'CcDGW' : '';
   HAIR[style].rows.forEach((row, j) => [...row].forEach((ch, k) => { if (ch !== '.' && (!bald || kept.includes(ch))) s.set(hx - 8 + k, hy + HAIR[style].top + j, paint[ch]); }));
+  if (look.uniform) { s.rect(hx + 1, hy - 3, 3, 3, 0xf5bd3f); s.set(hx + 1, hy - 3, 0xffdc78); s.set(hx + 2, hy - 2, 0xffffff); }
   if (pose === 'shout' && i) { s.rect(hx + 2, hy + 7, 3, 4, 0x6c2436); s.rect(hx + 2, hy + 7, 3, 1, 0xffffff); }
   if (rhino) {
     // a heavy head carried low, over whatever was there
@@ -255,7 +263,7 @@ const painted = new Map<string, PlayerArt>();
 
 /** A character's pictures, painted the first time they are needed. */
 export function playerArt(name: SkinName, missing: Missing = { bald: false, hatless: false }) {
-  const key = `${name} ${missing.bald} ${missing.hatless} ${!!missing.rhino} ${!!missing.hoops}`;
+  const key = `${name} ${missing.bald} ${missing.hatless} ${!!missing.rhino} ${!!missing.hoops} ${!!missing.losses && !missing.rhino && !missing.hoops}`;
   let art = painted.get(key);
   if (!art) painted.set(key, art = paintPlayer(lookOf(name), missing));
   return art;
