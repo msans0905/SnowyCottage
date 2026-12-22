@@ -52,14 +52,18 @@ const chime = (hz: number, start: number, loud = 1, long = 0.5): Part[] => [
 const voice = (hz: Pair, start: number, long: number, loud = 1): Part[] => ([[620, 1], [1180, 0.5], [2400, 0.18]] as const).map(([band, share]) =>
   ({ wave: 'saw', hz, at: start, long, loud: loud * share, band, q: 6, fade: 0.6, attack: 0.03, wobble: [5, 0.01] }));
 
-/** A deep chest grunt: breath, then a buzz through a mouth shape. shape is the mouth's tones. */
-const grunt = (hz: Pair, long: number, shape: [number, number, number], start = 0): Part[] => [
-  { wave: 'noise', at: start, long: 0.05, band: 900, q: 1, attack: 0.015, loud: 0.5 },
-  ...shape.flatMap((band, i): Part[] => [
-    { wave: 'saw', hz, at: start + 0.02, long, loud: [1, 0.6, 0.2][i], band: [band, band * 0.85], q: 5, attack: 0.015, fade: 2, wobble: [27, 0.03] },
-    { wave: 'noise', at: start + 0.02, long, loud: [0.3, 0.25, 0.12][i], band, q: 4, attack: 0.02, fade: 2.5 },
-  ]),
-];
+/** A deep chest grunt: a push of breath, then a rough buzz that rises and drops away. shape is the mouth's tones, which carry on small speakers. */
+const grunt = (low: number, high: number, long: number, shape: [number, number, number], start = 0): Part[] => {
+  const up = long * 0.35, down = long - up;
+  return [
+    { wave: 'noise', at: start, long: 0.07, band: 1100, q: 0.8, attack: 0.02, fade: 3, loud: 0.5 },
+    ...shape.flatMap((band, i): Part[] => [
+      { wave: 'saw', hz: [low, high], at: start + 0.03, long: up + 0.03, loud: [1, 0.85, 0.4][i], band: [band * 0.85, band], q: 4, attack: 0.02, fade: 0, wobble: [31, 0.035] },
+      { wave: 'saw', hz: [high, low * 0.85], at: start + 0.03 + up, long: down, loud: [1, 0.85, 0.4][i], band: [band, band * 0.8], q: 4, attack: 0.02, fade: 1.6, wobble: [27, 0.05] },
+      { wave: 'noise', at: start + 0.03, long, loud: [0.3, 0.3, 0.2][i], band, q: 3, attack: 0.03, fade: 2 },
+    ]),
+  ];
+};
 
 /** loud is the peak, 0 to 1. */
 const RECIPES: Record<SoundName, { loud: number; parts: Part[] }> = {
@@ -125,9 +129,13 @@ const RECIPES: Record<SoundName, { loud: number; parts: Part[] }> = {
 
   'ultimates/seb-hoops/transform': { loud: 0.6, parts: [...[392, 523, 659, 784].flatMap((hz, i): Part[] => [{ wave: 'saw', hz, at: i * 0.09, long: i > 2 ? 0.6 : 0.1, low: 2600, fade: 1.5, loud: 0.6 }, { wave: 'square', hz: hz / 2, at: i * 0.09, long: i > 2 ? 0.6 : 0.1, low: 1200, fade: 1.5, loud: 0.5 }]), { wave: 'noise', at: 0.27, long: 0.6, band: [900, 1500], q: 0.8, attack: 0.1, fade: 2, loud: 0.5 }] },
   'ultimates/seb-hoops/dribble': { loud: 0.34, parts: [{ wave: 'sine', hz: [210, 105], long: 0.12 }, { wave: 'sine', hz: 620, long: 0.05, loud: 0.3 }, { wave: 'noise', long: 0.025, low: 1800, loud: 0.5 }] },
-  'ultimates/seb-hoops/grunt-jump': { loud: 0.5, parts: grunt([112, 138], 0.17, [560, 1000, 2350]) },
-  'ultimates/seb-hoops/grunt-punch': { loud: 0.55, parts: grunt([128, 92], 0.2, [690, 1150, 2450]) },
-  'ultimates/seb-hoops/grunt-dunk': { loud: 0.7, parts: grunt([105, 165], 0.6, [720, 1180, 2500]) },
+  'ultimates/seb-hoops/grunt-jump': { loud: 0.8, parts: grunt(115, 165, 0.26, [600, 1050, 2400]) },
+  'ultimates/seb-hoops/grunt-punch': { loud: 0.9, parts: grunt(125, 150, 0.32, [720, 1180, 2500]) },
+  'ultimates/seb-hoops/grunt-dunk': { loud: 0.95, parts: grunt(110, 205, 0.85, [760, 1220, 2550]) },
+  'ultimates/seb-hoops/grunt-charge': { loud: 0.75, parts: grunt(92, 128, 0.62, [480, 980, 2300]) },
+  'ultimates/seb-hoops/grunt-dash': { loud: 0.8, parts: grunt(130, 175, 0.22, [560, 1250, 2450]) },
+  'ultimates/seb-hoops/grunt-run': { loud: 0.5, parts: grunt(98, 112, 0.17, [520, 950, 2250]) },
+  'ultimates/seb-hoops/grunt-hurt': { loud: 0.85, parts: grunt(150, 185, 0.36, [680, 1120, 2450]) },
   'ultimates/seb-hoops/slam': { loud: 0.75, parts: [{ wave: 'sine', hz: [170, 36], long: 0.42 }, { wave: 'noise', long: 0.16, low: [3200, 300], loud: 0.8 }, ...[410, 655, 930].map((hz): Part => ({ wave: 'square', hz, at: 0.02, long: 0.35, low: 2400, loud: 0.18, wobble: [19, 0.02] }))] },
   'ultimates/seb-hoops/dunked-on': { loud: 0.75, parts: [{ wave: 'sine', hz: [230, 34], long: 0.5 }, { wave: 'noise', long: 0.25, low: [4500, 300], loud: 0.9 }, { wave: 'noise', at: 0.12, long: 0.8, band: [1000, 1500], q: 0.7, attack: 0.15, fade: 2, loud: 0.45 }] },
   'ultimates/seb-hoops/change-back': { loud: 0.45, parts: [{ wave: 'square', hz: 233, long: 0.4, low: 1800, fade: 0.5 }, { wave: 'square', hz: 311, long: 0.4, low: 1800, fade: 0.5, loud: 0.6 }] },

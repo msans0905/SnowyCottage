@@ -1,30 +1,44 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BUILDINGS, buildingWidth } from '../src/buildings.ts';
-import { GOAL_X, HOUSES, LEVEL_WIDTH, PITS, PLATFORMS, PROPS, floorAt, groundAt, pitAt } from '../src/level.ts';
-import { BODY, NO_INPUT, createPlayer, step, type Input } from '../src/physics.ts';
+import { GOAL_X, HOUSES, LEVEL_WIDTH, PITS, PLATFORMS, PROPS, floorAt, groundAt, pitAt, zoneIndexAt, ZONES } from '../src/level.ts';
+import { BODY, NO_INPUT, createPlayer, step, type Input, type Player } from '../src/physics.ts';
 
 const idle: Input = NO_INPUT;
 
-/** Runs right and jumps only for a wall or a gap. */
+/** On p's own platform or the ground, is there nothing to stand on just ahead? */
+const gap = (p: Player) => { const on = p.x + 2; return floorAt(on) !== p.y && !PLATFORMS.some((f) => f.y === p.y && on < f.x + f.w && on > f.x); };
+const wall = (p: Player) => groundAt(p.x + BODY.half + 10) < p.y - 1;
+
+/** Runs right until a wall or a gap, then tries single jumps of different lengths until some way on from there works. */
 function runToEnd() {
-  const p = createPlayer();
-  let hold = 0, falls = 0;
-  for (let i = 0; i < 60 * 180 && !p.finished; i++) {
-    const wall = groundAt(p.x + BODY.half + 10) < p.y - 1;
-    const on = p.x + 2, gap = floorAt(on) === Infinity && !PLATFORMS.some((f) => f.y === p.y && on < f.x + f.w && on > f.x);
-    if (hold > 0) hold--; else if ((wall || gap) && p.grounded) hold = 24;
-    if (p.gone === 1) falls++;
-    step(p, { ...idle, right: true, jump: hold > 0 });
-  }
-  return { ...p, falls };
+  const dead = new Set<string>();
+  let best = 0;
+  const from = (start: Player): Player | null => {
+    const p = structuredClone(start);
+    for (let i = 0; i < 6000 && !p.finished && !(p.grounded && (gap(p) || wall(p))); i++) { step(p, { ...idle, right: true }); if (p.gone) return null; }
+    best = Math.max(best, p.x);
+    if (p.finished) return p;
+    const key = `${Math.round(p.x)} ${p.y}`;
+    if (dead.has(key)) return null;
+    dead.add(key);
+    for (const hold of [24, 14, 8, 3]) for (const steer of [99, 34, 28, 22, 16]) {
+      const q = structuredClone(p);
+      for (let i = 0; i < 90 && !q.gone && !(i > 3 && q.grounded); i++) step(q, { ...idle, jump: i < hold, right: i < steer });
+      if (q.gone || !q.grounded || q.x < p.x + 3) continue;
+      const end = from(q);
+      if (end) return end;
+    }
+    return null;
+  };
+  const end = from(createPlayer());
+  assert.ok(end, `no way past x=${best.toFixed(0)} with single jumps`);
+  return end;
 }
 
 test('the map can be finished with single jumps only', () => {
   const p = runToEnd();
-  assert.ok(p.finished, `stopped at x=${p.x.toFixed(0)}`);
   assert.ok(Math.abs(p.x - GOAL_X) < 20);
-  assert.equal(p.falls, 0);
 });
 
 test('the same inputs give the same run', () => assert.deepEqual(runToEnd(), runToEnd()));
@@ -69,4 +83,20 @@ test('pits are clear of houses, props and legs, and never at the start or the lo
     for (const f of PLATFORMS) if (f.kind === 'plank' || f.kind === 'crates') assert.ok(f.x + f.w <= h.x || f.x >= h.x + h.w, `${f.kind} at ${f.x}`);
     assert.ok(!pitAt(GOAL_X) && h.x > 600);
   }
+});
+
+test('wide chasms have a lower and an upper way across, and stone pillars stand only in pits', () => {
+  const wide = PITS.filter((h) => h.w > 100);
+  assert.ok(wide.length >= 5);
+  for (const h of wide) {
+    const over = PLATFORMS.filter((f) => f.kind !== 'roof' && f.x + f.w > h.x && f.x < h.x + h.w), up = over.map((f) => groundAt(h.x - 1) - f.y);
+    assert.ok(over.length >= 4 && up.some((u) => u < 50) && up.some((u) => u > 60), `pit at ${h.x}`);
+  }
+  for (const f of PLATFORMS) if (f.kind === 'pillar') assert.ok(pitAt(f.x) && pitAt(f.x + f.w), `pillar at ${f.x}`);
+});
+
+test('Beaverton has its sign at the way in, and two villagers in the snow', () => {
+  const here = PROPS.filter(([, x]) => ZONES[zoneIndexAt(x)].id === 'beaverton').map(([k]) => k);
+  assert.equal(here[0], 'beaverton');
+  assert.ok(here.includes('squatRed') && here.includes('squatBlue'));
 });

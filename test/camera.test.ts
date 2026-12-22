@@ -10,7 +10,7 @@ const settle = (feet: number, x: number, h: number) => {
 };
 
 test('a double jump from the ground does not move the camera', () => {
-  for (let x = 200; x < 7000; x += 50) for (const h of [236, 360]) {
+  for (let x = 200; x < 8200; x += 50) for (const h of [236, 360]) {
     assert.ok(Math.abs(settle(groundAt(x) - 90, x, h) - restingY(groundAt(x), x, h)) < 0.01, `x=${x}`);
   }
 });
@@ -24,5 +24,5 @@ test('standing on any platform keeps the player on screen and lifts the view onl
 });
 
 test('the ground under the player stays in view', () => {
-  for (let x = 200; x < 7000; x += 10) assert.ok(groundAt(x) - restingY(groundAt(x), x, 236) < 236 - 20, `x=${x}`);
+  for (let x = 200; x < 8200; x += 10) assert.ok(groundAt(x) - restingY(groundAt(x), x, 236) < 236 - 20, `x=${x}`);
 });

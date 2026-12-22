@@ -20,6 +20,7 @@ export const SOUNDS = [
   'ultimates/jewca-group-buy/lever', 'ultimates/jewca-group-buy/tick', 'ultimates/jewca-group-buy/result', 'ultimates/jewca-group-buy/max-win', 'ultimates/jewca-group-buy/joined',
   'ultimates/jewca-group-buy/min-win', 'ultimates/jewca-group-buy/min-win-out',
   'ultimates/seb-hoops/transform', 'ultimates/seb-hoops/dribble', 'ultimates/seb-hoops/grunt-jump', 'ultimates/seb-hoops/grunt-punch', 'ultimates/seb-hoops/grunt-dunk',
+  'ultimates/seb-hoops/grunt-charge', 'ultimates/seb-hoops/grunt-dash', 'ultimates/seb-hoops/grunt-run', 'ultimates/seb-hoops/grunt-hurt',
   'ultimates/seb-hoops/slam', 'ultimates/seb-hoops/dunked-on', 'ultimates/seb-hoops/change-back',
   'platforms/crack', 'platforms/break', 'platforms/grow-back',
   'race/countdown', 'race/go', 'race/win', 'race/finish',
@@ -117,6 +118,10 @@ export class Listener {
       if (p.airJumps < v.airJumps || (!p.stun && v.vy >= 0 && p.vy < -90 && p.action !== 'dunk')) say('ultimates/seb-hoops/grunt-jump');
       if (p.action === 'punch' && v.action !== 'punch') say('ultimates/seb-hoops/grunt-punch');
       if (p.action === 'dunk' && v.action !== 'dunk') say('ultimates/seb-hoops/grunt-dunk');
+      if (p.action === 'charge' && v.action === 'charge' && powerAt(p.actionFrame) === 1 && !powerAt(v.actionFrame)) say('ultimates/seb-hoops/grunt-charge');
+      if (p.dash > v.dash) say('ultimates/seb-hoops/grunt-dash');
+      if (p.stun && !v.stun) say('ultimates/seb-hoops/grunt-hurt');
+      if (p.grounded && p.action === 'none' && !p.dash && !p.stun && Math.abs(p.vx) > 60 && this.tick % 64 === 0) say('ultimates/seb-hoops/grunt-run');
       if (p.action === 'slam' && v.action !== 'slam') say('ultimates/seb-hoops/slam');
       const bounce = (f: number) => Math.floor((f + HOOPS.dribble / 2) / HOOPS.dribble);
       if (p.grounded && p.action === 'none' && !p.dash && !p.stun && bounce(p.frame) !== bounce(v.frame)) say('ultimates/seb-hoops/dribble');

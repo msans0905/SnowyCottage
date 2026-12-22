@@ -226,7 +226,7 @@ export function step(p: Player, raw: Input, broken: readonly number[] = []) {
   // A punch can be turned up to and including the frame it lands
   const swinging = (p.action === 'punch' && p.actionFrame > PUNCH.hit && p.actionFrame < PUNCH.over) || (p.action === 'ult' && p.actionFrame > timing!.hit);
   if (dir && !swinging) p.facing = dir as 1 | -1;
-  const weight = p.action === 'charge' ? 1 - (1 - CHARGE.speed) * Math.min(1, p.actionFrame / CHARGE.purple) : 1;
+  const weight = p.hoops ? 1 : p.action === 'charge' ? 1 - (1 - CHARGE.speed) * Math.min(1, p.actionFrame / CHARGE.purple) : 1;
   const share = p.pace * (p.rhino ? RHINO.pace : p.hoops ? HOOPS.pace : 1) * Math.min(p.slow ? SLOWED : 1, p.debt ? DEBT[p.owed].share : 1) * weight * (p.bleed ? p.bleed / BLEED.time : 1);
   if (rooted) p.vx = p.action === 'dunk' ? p.facing * DUNK.forward : 0;
   else if (p.stun) p.vx = toward(p.vx, 0, KNOCKED_STOP * DT);

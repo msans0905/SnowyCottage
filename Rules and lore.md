@@ -6,17 +6,19 @@ One snowy day, eleven friends race through the village to the lodge on the hill.
 
 **First to the lodge wins.** Fighting never wins the race by itself. It slows rivals down and buys you ground.
 
-The road runs through five places:
+The road runs through six places:
 
 1. **Cottage Row**, in the morning
 2. **Market Square**, in the golden afternoon
-3. **Pinewood Trail**, at sunset
-4. **Frozen Falls**, at dusk
-5. **Lantern Hill**, at night
+3. **Beaverton**, late in the afternoon. Mind the two villagers who couldn't wait
+4. **Pinewood Trail**, at sunset
+5. **Frozen Falls**, at dusk
+6. **Lantern Hill**, at night
 
 ## Rules
 
 - **Going out:** you are gone for 1 second, then drop back in just behind where it happened. Pits do this, and so do some ultimates.
+- **Wide chasms:** cross low on small stones, or high on ice pillars. Miss, and you start that chasm again. Down on a high ledge drops you to the low way.
 - **Getting hit:** you are stunned, pushed and slowed for a moment. There is no health bar.
 - **Ice ledges and bridges** break after 3 punches or 1 down smash. They grow back after 6 seconds.
 - **Ending a party race:** it ends when everyone is home, or 45 seconds after the first person finishes.
@@ -98,7 +100,7 @@ No ultimate yet.
 
 ### Seb
 
-**Basketball star.** Turns into LeBron James for 8 seconds: taller, in a gold and purple number 23 jersey, dribbling the whole time. He jumps higher, runs a little faster and dashes further. He can still be hit.
+**Basketball star.** Turns into LeBron James for 8 seconds: half as tall again as everyone else, in a gold and purple number 23 jersey, dribbling the whole time. He jumps higher, runs a little faster and dashes further. Holding a punch doesn't slow him down. His size makes him easier to hit, but he reaches further too.
 
 | Punch | As the star |
 | --- | --- |

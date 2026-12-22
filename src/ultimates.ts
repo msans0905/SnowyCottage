@@ -68,6 +68,6 @@ export function reelAt(frame: number, stop: number, symbol: number) {
 }
 
 /** Seb as a basketball star. jump and pace multiply the usual; dash is longer and quicker. dribble is frames per bounce. */
-export const HOOPS = { time: 480, jump: 1.2, pace: 1.1, dash: { frames: 14, speed: 370 }, dribble: 24 };
+export const HOOPS = { time: 480, jump: 1.2, pace: 1.1, dash: { frames: 14, speed: 370 }, dribble: 24, body: { half: 8, height: 42 } };
 /** The slam dunk: a leap forward for rise frames, then straight down at fall. over is how long the landing still hits. */
 export const DUNK = { rise: 16, up: 300, forward: 190, fall: 520, over: 5 };

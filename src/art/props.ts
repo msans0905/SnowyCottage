@@ -1,6 +1,7 @@
 import type { PlatformKind, PropKind } from '../level.ts';
 import { STALL_UP } from '../level.ts';
 import type { Sprite } from './buildings.ts';
+import { drawText } from './font.ts';
 import { COOL_STONE, LEAVES, OAK, OUTLINE, SNOW, WARM_STONE, WOOD, icicles, planks, puff, snowCap, stone, type Circle } from './materials.ts';
 import { Surface, clamp, fbm, hash, lerp, mix, noise, pick } from './surface.ts';
 
@@ -309,6 +310,55 @@ function sign(): Sprite {
   return done(s, base);
 }
 
+/** The town sign on the way into Beaverton. */
+function beaverton(): Sprite {
+  const s = new Surface(130, 74), base = 70;
+  for (const x of [16, 109]) { s.rect(x, 12, 5, base - 12, planks(OAK, x, 3)); s.rect(x + 4, 12, 1, base - 12, OAK[0]); snowCap(s, x - 5, x + 10, base + 2, 5, x); }
+  s.rect(6, 11, 118, 38, planks(WOOD, 12, 9, false));
+  s.rect(6, 11, 118, 2, OAK[4]); s.rect(6, 11, 2, 38, OAK[4]); s.rect(6, 47, 118, 2, OAK[1]); s.rect(122, 11, 2, 38, OAK[1]);
+  snowCap(s, 3, 127, 11, 7, 21); icicles(s, 10, 120, () => 49, 6, 22);
+  const sprite = done(s, base), g = sprite.img.getContext('2d')!;
+  drawText(g, 'Arriving at', 65, 18, 1, '#ffe9b0'); drawText(g, 'Beaverton', 65, 29, 2, '#ffffff');
+  return sprite;
+}
+
+/** The town beaver, sitting up over the pond with a stick. */
+function beaver(): Sprite {
+  const s = new Surface(40, 38), base = 34, fur = [OAK[3], OAK[2], OAK[1], WOOD[1], WOOD[0]];
+  s.line(12, base - 3, 2, base - 5, (x, y) => ((x + y) % 3 ? WOOD[0] : WOOD[1]), 5);
+  puff(s, [[18, base - 9, 9]], fur, 5, 0.3); puff(s, [[21, base - 21, 6.5]], fur, 6, 0.3);
+  s.rect(15, base - 28, 3, 3, OAK[1]);
+  s.rect(25, base - 21, 4, 4, OAK[3]); s.rect(28, base - 22, 2, 2, OUTLINE); s.rect(26, base - 17, 2, 3, SNOW[0]); s.rect(23, base - 24, 2, 2, OUTLINE); s.set(23, base - 24, SNOW[0]);
+  s.rect(20, base - 8, 5, 7, OAK[4]);
+  s.line(20, base - 14, 34, base - 17, OAK[4], 2); s.rect(23, base - 14, 4, 3, OAK[1]);
+  s.rect(17, base - 2, 11, 3, WOOD[1]);
+  snowCap(s, 1, 38, base + 2, 5, 3);
+  return done(s, base);
+}
+
+/** A villager caught short, squatting in the snow. The long coat keeps it decent. */
+function squatter(coat: readonly number[], hat: number, paper: boolean, left: boolean): Sprite {
+  const s = new Surface(46, 44), base = 40, SKIN = [0xf3c39c, 0xd99c78];
+  const at = (x: number, y: number, w: number, h: number, c: number) => s.rect(left ? 46 - x - w : x, base - y, w, h, c);
+  // what they came for, steaming
+  at(2, 3, 8, 3, OAK[0]); at(3, 5, 6, 2, OAK[1]); at(5, 7, 3, 2, OAK[0]); at(3, 5, 2, 1, OAK[2]); at(5, 7, 1, 1, OAK[2]);
+  for (const [x, y] of [[4, 12], [5, 14], [4, 16], [8, 11], [7, 13], [8, 15]]) at(x, y, 1, 2, SNOW[0]);
+  // boots, trousers round the ankles, bare shins
+  at(23, 3, 9, 3, WOOD[0]); at(22, 6, 9, 3, 0x3b5480); at(22, 6, 9, 1, 0x56709f); at(24, 9, 5, 3, SKIN[0]); at(24, 9, 1, 3, SKIN[1]);
+  // coat, sitting low with the knees up
+  at(12, 12, 9, 7, coat[1]); at(12, 6, 8, 1, coat[2]); at(18, 13, 12, 4, coat[1]); at(19, 9, 11, 1, coat[2]);
+  at(14, 19, 10, 8, coat[1]); at(14, 19, 2, 9, coat[0]);
+  // head, eyes squeezed shut, red with effort
+  at(16, 27, 10, 8, SKIN[0]); at(16, 27, 2, 8, SKIN[1]); at(22, 24, 3, 1, OUTLINE); at(20, 25, 5, 1, WOOD[0]); at(21, 22, 3, 2, 0xe4705c); at(26, 23, 1, 2, SKIN[0]); at(23, 20, 2, 1, OUTLINE);
+  at(15, 31, 11, 4, hat); at(14, 28, 13, 2, SNOW[2]); at(18, 33, 4, 2, SNOW[0]); at(15, 19, 9, 2, hat);
+  // arms, resting on the knees
+  at(19, 16, 10, 3, coat[0]); at(19, 13, 10, 1, coat[2]); at(28, 16, 3, 3, SKIN[0]);
+  if (paper) { at(31, 22, 1, 12, SNOW[4]); at(32, 21, 8, 12, SNOW[0]); for (const y of [19, 17, 15, 13]) at(33, y, y === 19 ? 6 : 4 + (y >> 1) % 2, 1, SNOW[5]); }
+  else { at(29, 27, 1, 2, 0x77b6e0); at(27, 31, 1, 2, 0x77b6e0); }
+  snowCap(s, left ? 14 : 18, left ? 28 : 32, base + 2, 3, hat & 31); snowCap(s, 3, 43, base + 3, 4, hat & 15);
+  return done(s, base);
+}
+
 function stall(a: number, seed: number): Sprite {
   const s = new Surface(74, 70), g = new Surface(74, 70), base = 64, top = base - STALL_UP;
   s.rect(10, top + 12, 54, 26, (x, y) => mix(planks(WOOD, seed, 5)(x, y), 0x1d1a38, 0.45));
@@ -334,11 +384,12 @@ function stall(a: number, seed: number): Sprite {
 }
 
 export const PROP_ART: Record<PropKind, (seed: number) => Sprite> = {
-  barrel, lamp, well, fence, snowman, fountain, bigTree, tower, woodpile, sign, icefall, crystal, rock, bare,
+  barrel, lamp, well, fence, snowman, fountain, bigTree, tower, woodpile, sign, beaverton, beaver, icefall, crystal, rock, bare,
   bush: (n) => bush(n, [0x8ea6da, 0x6c83bd, 0x4f6a8c, 0x35506a, 0x263a52], 0.3),
   shrub: (n) => bush(n, LEAVES.autumn, -0.04),
   pine: (n) => pine(78 + Math.round(hash(n, 7) * 22), n),
   pineTall: (n) => pine(118 + Math.round(hash(n, 7) * 34), n),
+  squatRed: () => squatter([0xd8604c, 0xc7463c, 0x8f2d35], 0x33725f, true, false), squatBlue: () => squatter([0x4674b8, 0x315899, 0x26427a], 0xdb8a33, false, true),
   stallRed: () => stall(0xc7463c, 1), stallGreen: () => stall(0x3b8068, 2), stallBlue: () => stall(0x3b64a8, 3),
 };
 
@@ -352,7 +403,15 @@ export function platformArt(kind: PlatformKind, w: number, seed: number, up: num
     return { img: lip.toCanvas(), ox: 6, top: 9 };
   }
   const s = new Surface(w + 12, Math.max(52, up + 14)), top = 12, foot = top + up;
-  if (kind === 'ledge') {
+  if (kind === 'pillar') {
+    // a stone stack standing in a pit, lost in the dark further down
+    const rock = stone(COOL_STONE, seed, 8, 13), cx = 6 + w / 2;
+    for (let y = top; y < foot; y++) {
+      const half = y < top + 8 ? w / 2 : w * 0.36 + hash(y >> 3, 0, seed) * 3;
+      for (let x = Math.round(cx - half); x < cx + half; x++) s.set(x, y, mix(rock(x, y), 0x1c1636, Math.round(clamp((y - top) / up * 0.95 + (x > cx + half - 5 ? 0.18 : 0)) * 7) / 7));
+    }
+    icicles(s, 8, w + 4, () => top + 8, 8, seed);
+  } else if (kind === 'ledge') {
     // a pillar of ice, waisted in the middle
     const cx = 6 + w / 2;
     for (let y = top + 6; y < foot; y++) {

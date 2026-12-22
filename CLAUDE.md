@@ -9,7 +9,7 @@ Two rules decide most questions:
 
 ## Status
 
-Built: a character select screen with eleven racers, one map in five zones, racers who can run, double jump, drop through ledges, dash, punch, charge a punch (red, then purple), down smash and finish at the lodge, a training dummy near the start, pits with a 1 second respawn, ice ledges and bridge sections that break and grow back, a timer and touch controls.
+Built: a character select screen with eleven racers, one map in six zones, racers who can run, double jump, drop through ledges, dash, punch, charge a punch (red, then purple), down smash and finish at the lodge, a training dummy near the start, pits with a 1 second respawn, ice ledges and bridge sections that break and grow back, a timer and touch controls.
 
 Also built: Wi-Fi parties for the host and ten friends, with a lobby, countdown, places and results.
 
@@ -25,7 +25,7 @@ Also built: ultimates on Shift for seven racers, with a 5 second cooldown for te
 Also built: a sound effect for every action and ultimate, as files in `sounds/`. N turns them off. The current ones are placeholders the user expects to change, perhaps from reference recordings.
 
 Also built: three background songs that play in turn, starting at the first key or tap. M or the corner button turns them off, and the choice is remembered.
-- **Seb, basketball star:** 8 seconds as a taller star in a gold and purple number 23 jersey, dribbling throughout. Jumps 1.2 times as hard, runs 1.1 times as fast, dashes further. Punches count one stage up, and a purple one is a slam dunk: a leap forward that puts out everyone where it lands. His hit box does not change. His grunts are an athlete's effort sounds, never an impression of anyone's race.
+- **Seb, basketball star:** 8 seconds as a star about one and a half times everyone's size (`STAR` for the art, `HOOPS.body` for the hit box) in a gold and purple number 23 jersey, dribbling throughout. Jumps 1.2 times as hard, runs 1.1 times as fast, dashes further. Charging does not slow him. Punches count one stage up, and a purple one is a slam dunk: a leap forward that puts out everyone where it lands. He is easier to hit, and his punch, smash and dunk reach further to match. Only walls and floors still treat him as normal size, so changing never traps him. His grunts are an athlete's effort sounds, never an impression of anyone's race.
 
 Decided: every racer has the same basic abilities, plus one ultimate of their own. Hits stun, slow and push. Charging slows the racer more the longer it is held, and a punch goes the way the racer faces at the moment it lands.
 
@@ -125,7 +125,8 @@ The host and up to ten friends (`MAX_PLAYERS`, 11) on the same Wi-Fi, each on th
 - **Pits** are listed in `PITS`. `groundAt` ignores them and is for drawing and the camera; use `floorAt` for anything about standing or falling. Keep pits clear of houses, props and platform legs, and away from the start and the lodge.
 - Falling in costs 1 second, then the racer drops from the sky onto firm ground just before that pit (`returnX`), never ahead of where they were lost. They cannot steer until they land.
 - **Ice ledges and bridge sections break** after three punches of any power or one down smash (`TOUGHNESS`), showing cracks on the way, and return after 6 seconds (`REGROW`). Never make a break permanent on the main route, or a leader could end the race for everyone behind. Wood planks, crates, roofs and awnings only shake.
-- The map must be finishable with single jumps only. Double jumps are for shortcuts and better routes.
+- **Wide chasms** (over 100 px) have a low way across on small stones and a high way on breakable ice, so a racer can drop from one to the other. Stone `pillar`s cannot be broken and stand only in pits.
+- The map must be finishable with single jumps only. The test searches for a way, so it may need well-timed jumps. Double jumps are for shortcuts and better routes.
 - Every platform except roofs must be reachable by a double jump from something below it, at most 98 px up.
 - Houses stand on level ground inside the map.
 - Platforms are one-way: jump up through them, hold down to drop.
@@ -165,7 +166,7 @@ Players must be able to tell at a glance what they can stand on.
 
 There is one racer per picture in `References/Character reference/`, named after the file. To add one, add the picture and an entry in `src/characters.ts`; a test checks that they match. The pictures are references only, so never load them in the game.
 
-All racers share one body: about 27 px tall, large head, chunky limbs, thick winter clothes, and a one-pixel `OUTLINE` around the whole figure. Scenery mostly has no full outline, which is what makes characters stand out.
+All racers share one body (Seb's star is the one exception): about 27 px tall, large head, chunky limbs, thick winter clothes, and a one-pixel `OUTLINE` around the whole figure. Scenery mostly has no full outline, which is what makes characters stand out.
 
 - All racers move the same. Tell them apart by hair, coat and scarf, and give each a different scarf colour. Keep them readable in both the morning and night zones.
 - Draw frames facing right and mirror them for left.
@@ -178,12 +179,13 @@ All racers share one body: about 27 px tall, large head, chunky limbs, thick win
 | --- | --- | --- |
 | Cottage Row | 0 | Morning, blue sky, cottages and gardens |
 | Market Square | 1450 | Golden afternoon, stalls, tall townhouses, strings of bulbs |
-| Pinewood Trail | 2900 | Pink and orange sunset, dense pines, cabins |
-| Frozen Falls | 4400 | Purple dusk, ice, crystals, cold blue light |
-| Lantern Hill | 5800 | Night, stars, aurora, lamps leading up to the lodge |
+| Beaverton | 2900 | Late afternoon, log cabins, the arrival sign, the beaver pond, two villagers caught short in the snow |
+| Pinewood Trail | 4100 | Pink and orange sunset, dense pines, cabins |
+| Frozen Falls | 5600 | Purple dusk, ice, crystals, cold blue light |
+| Lantern Hill | 7000 | Night, stars, aurora, lamps leading up to the lodge |
 
 The order and the passage of time are part of the design. New content should suit the zone it sits in.
 
 ### Before finishing any art change
 
-Look at it in the game beside existing art, in daylight (`?x=300`) and at night (`?x=6400`). If it stands out as a different style, fix it before moving on.
+Look at it in the game beside existing art, in daylight (`?x=300`) and at night (`?x=7600`). If it stands out as a different style, fix it before moving on.

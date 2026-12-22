@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import type { CharacterName } from '../src/characters.ts';
-import { GOAL_X, PITS, PLATFORMS, groundAt } from '../src/level.ts';
+import { GOAL_X, PITS, PLATFORMS, floorAt, groundAt } from '../src/level.ts';
 import { NO_INPUT, type Input } from '../src/physics.ts';
 import { Listener, SOUNDS } from '../src/sounds.ts';
 import { createWorld, stepWorld, type World } from '../src/world.ts';
@@ -54,7 +54,7 @@ test('pits, bleeding out, ice and the finish are heard', () => {
   assert.deepEqual(hear(w, 130), ['movement/fall-in-pit', 'movement/drop-from-sky']);
   w = setup('Mass'); w.fighters[0].bleed = 3;
   assert.ok(hear(w, 10, () => ({ right: true })).includes('ultimates/aidan-scissors/bled-out'));
-  const ledge = PLATFORMS.find((f) => f.kind === 'ledge')!;
+  const ledge = PLATFORMS.find((f) => f.kind === 'ledge' && floorAt(f.x + f.w / 2) < Infinity)!;
   w = setup('Mass'); Object.assign(w.fighters[0], { x: ledge.x + 2, y: groundAt(ledge.x + 2) });
   const ice = hear(w, 460, (i) => ({ punch: i < 60 && i % 20 < 2 })).filter((n) => n.startsWith('platforms'));
   assert.deepEqual(ice, ['platforms/crack', 'platforms/crack', 'platforms/break', 'platforms/grow-back']);
@@ -72,7 +72,7 @@ test('the rhino, the falcons and the group buy are heard, and the falcons by eve
   const ult = (i: number) => ({ ult: i < 2, right: i > 30 }), short = (all: string[]) => all.filter((n) => n.startsWith('ult')).map((n) => n.split('/').at(-1)!);
   const rhino = short(hear(setup('Deez', 60), 360, ult));
   assert.ok(rhino[0] === 'transform' && rhino.includes('gallop') && rhino.includes('trample') && rhino.at(-1) === 'change-back');
-  const w = setup('Mass', 60); w.fighters[1].x = 4200; w.fighters[1].y = groundAt(4200);
+  const w = setup('Mass', 60); w.fighters[1].x = 5400; w.fighters[1].y = groundAt(5400);
   const birds = hear(w, 200, (i) => ({ ult: i < 2 }), 1);
   for (const n of ['screech', 'dive', 'strike']) assert.equal(short(birds).filter((s) => s === n).length, 1, n);
   assert.ok(!birds.includes('movement/fall-in-pit'));
@@ -90,6 +90,14 @@ test('the min win sounds bad twice: when it lands, and when it finishes them', (
 test('the star dribbles, grunts and dunks', () => {
   const w = setup('Seb', 70), all = hear(w, 580, (i) => ({ ult: i < 2, jump: i > 60 && i < 70, punch: (i > 130 && i < 133) || (i > 200 && i < 281) }));
   const s = all.filter((n) => n.startsWith('ultimates/seb')).map((n) => n.split('/').at(-1)!);
-  for (const n of ['transform', 'grunt-jump', 'grunt-punch', 'grunt-dunk', 'slam', 'dunked-on', 'change-back']) assert.equal(s.filter((k) => k === n).length, 1, n);
+  for (const n of ['transform', 'grunt-jump', 'grunt-punch', 'grunt-dunk', 'grunt-charge', 'slam', 'dunked-on', 'change-back']) assert.equal(s.filter((k) => k === n).length, 1, n);
   assert.ok(s.filter((k) => k === 'dribble').length > 8 && !all.includes('movement/fall-in-pit'));
+});
+
+test('the star also grunts when he runs, dashes and is hit', () => {
+  const w = setup('Seb', 60), all = hear(w, 300, (i) => ({ ult: i < 2, right: (i > 40 && i < 44) || i > 47 }));
+  assert.equal(all.filter((n) => n.endsWith('grunt-dash')).length, 1);
+  assert.ok(all.filter((n) => n.endsWith('grunt-run')).length >= 2);
+  const v = setup('Seb', 60); v.fighters[0].hoops = 400; hear(v, 2); const l = new Listener();
+  l.hear(v, 0, () => 0); v.fighters[0].stun = 20; assert.ok(l.hear(v, 0, () => 0).some((h) => h.name.endsWith('grunt-hurt')));
 });

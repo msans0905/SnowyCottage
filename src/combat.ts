@@ -1,6 +1,6 @@
 import { BODY, PUNCH, SMASH, fallOut, type Player, type Power } from './physics.ts';
 
-import { BLEED, CONFUSED, DUNK, HAT, SCISSORS, ULTS, ULT_FRAMES } from './ultimates.ts';
+import { BLEED, CONFUSED, DUNK, HAT, HOOPS, SCISSORS, ULTS, ULT_FRAMES } from './ultimates.ts';
 
 // Hitboxes and what a hit does. Pure, like physics.ts.
 
@@ -32,7 +32,10 @@ export interface Hit { by: number; to: number; kind: AttackKind; power: Power; x
 export const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /** Where a fighter can be hit. */
-export const hurtBox = (p: Player): Box => ({ x: p.x - BODY.half - 1, y: p.y - BODY.height, w: BODY.half * 2 + 2, h: BODY.height });
+export function hurtBox(p: Player): Box {
+  const { half, height } = p.hoops ? HOOPS.body : BODY;
+  return { x: p.x - half - 1, y: p.y - height, w: half * 2 + 2, h: height };
+}
 
 /** Where a fighter's attack lands this frame, if it does. */
 export function strikeOf(p: Player, by: number): Strike | null {
@@ -40,6 +43,10 @@ export function strikeOf(p: Player, by: number): Strike | null {
   const f = p.actionFrame;
   if (p.rhino) return { by, kind: 'rhino', power: 1, box: { x: p.x - 13, y: p.y - 26, w: 26, h: 24 } };
   if (p.action === 'punch' && f >= PUNCH.hit && f < PUNCH.over) {
+    if (p.hoops) {
+      const reach = 29 + p.power * 4;
+      return { by, kind: 'punch', power: p.power, box: { x: p.facing > 0 ? p.x : p.x - reach, y: p.y - 33, w: reach, h: 27 } };
+    }
     const reach = 22 + p.power * 3;
     return { by, kind: 'punch', power: p.power, box: { x: p.facing > 0 ? p.x : p.x - reach, y: p.y - 21, w: reach, h: 15 } };
   }
@@ -47,10 +54,11 @@ export function strikeOf(p: Player, by: number): Strike | null {
     const { reach } = SCISSORS;
     return { by, kind: 'scissors', power: 1, box: { x: p.facing > 0 ? p.x : p.x - reach, y: p.y - 26, w: reach, h: 22 } };
   }
-  if (p.action === 'dunk' && f >= DUNK.rise) return { by, kind: 'dunk', power: 2, box: { x: p.x - 14, y: p.y - 18, w: 28, h: 22 } };
-  if (p.action === 'slam' && f < DUNK.over) return { by, kind: 'dunk', power: 2, box: { x: p.x - 30, y: p.y - 18, w: 60, h: 20 }, landed: true };
-  if (p.action === 'smash' && f >= SMASH.windup) return { by, kind: 'smash', power: 0, box: { x: p.x - 10, y: p.y - 12, w: 20, h: 16 } };
-  if (p.action === 'land' && f < SMASH.over) return { by, kind: 'smash', power: 0, box: { x: p.x - 36, y: p.y - 14, w: 72, h: 16 }, landed: true };
+  if (p.action === 'dunk' && f >= DUNK.rise) return { by, kind: 'dunk', power: 2, box: { x: p.x - 17, y: p.y - 28, w: 34, h: 32 } };
+  if (p.action === 'slam' && f < DUNK.over) return { by, kind: 'dunk', power: 2, box: { x: p.x - 36, y: p.y - 25, w: 72, h: 27 }, landed: true };
+  const wide = p.hoops ? 4 : 0;
+  if (p.action === 'smash' && f >= SMASH.windup) return { by, kind: 'smash', power: 0, box: { x: p.x - 10 - wide, y: p.y - 12, w: 20 + wide * 2, h: 16 } };
+  if (p.action === 'land' && f < SMASH.over) return { by, kind: 'smash', power: 0, box: { x: p.x - 36 - wide, y: p.y - 14, w: 72 + wide * 2, h: 16 }, landed: true };
   return null;
 }
 

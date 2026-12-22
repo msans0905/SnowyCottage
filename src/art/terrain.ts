@@ -6,15 +6,17 @@ export const CHUNK = 480;
 /** World y of the top row of every ground chunk. */
 export const GROUND_TOP = 30;
 const DEPTH = 370;
+const [FALLS, FALLS_END] = [ZONES.find((z) => z.id === 'falls')!.x, ZONES.find((z) => z.id === 'hill')!.x];
 
 const PATHS = [
   [0xb98d66, 0xcfa477, 0xe0b98a, 0xeccb9f],  // sandy lane
   [0x8e8590, 0xa79c9b, 0xbfb1a6, 0xd3c5b3],  // cobbles
+  [0x846d66, 0x9c8375, 0xb49a86, 0xcab29b],  // trodden snow and earth
   [0x7d6660, 0x957b6c, 0xad927c, 0xc3a98f],  // forest floor
   [0x8aa4cf, 0xa3bee2, 0xbdd6f0, 0xd7eaf9],  // packed ice
   [0x9a8276, 0xb49a86, 0xcab195, 0xdec7a7],  // hill road
 ];
-const COVER = [0.5, 0.56, 0.38, 0.4, 0.53];
+const COVER = [0.5, 0.56, 0.42, 0.38, 0.4, 0.53];
 const ICE = [0xeefbff, 0xc6ebfa, 0x9ad3ef, 0x77b6e0, 0x5c98cd, 0x4a7db6];
 
 /** Zone blend at x, wobbling with y so the borders are ragged, not ruled. */
@@ -47,8 +49,8 @@ function groundPixel(x: number, y: number, top: number, soft: number, ice: boole
   const bare = COVER[z] * smooth((d + 3) / 6) * (1 - smooth((d - 25) / 13));
   if (n < bare) {
     if (n > bare - 0.025) return mix(PATHS[z][0], SNOW[4], 0.3);
-    const cobble = z === 1 || z === 4 ? (hash(Math.floor((x + (Math.floor(y / 4) & 1) * 4) / 8), Math.floor(y / 4), 3) - 0.5) * 0.55 : 0;
-    const joint = (z === 1 || z === 4) && (y % 4 === 0 || (x + (Math.floor(y / 4) & 1) * 4) % 8 === 0);
+    const cobble = z === 1 || z === 5 ? (hash(Math.floor((x + (Math.floor(y / 4) & 1) * 4) / 8), Math.floor(y / 4), 3) - 0.5) * 0.55 : 0;
+    const joint = (z === 1 || z === 5) && (y % 4 === 0 || (x + (Math.floor(y / 4) & 1) * 4) % 8 === 0);
     return joint ? PATHS[z][0] : pick(PATHS[z], 0.55 + (noise(x / 7, y / 1.6, 6) - 0.5) * 0.9 + cobble);
   }
   // Below the path the bank rolls away into blue shade
@@ -83,7 +85,7 @@ function pitPixel(x: number, y: number, h: Pit, ice: boolean) {
 /** Broken stone or ice down each side of a pit, with snow over the lip. */
 function pitEdges(s: Surface, x0: number, h: Pit, n: number) {
   if (h.x > x0 + CHUNK + 40 || h.x + h.w < x0 - 40) return;
-  const ice = !!segmentAt(h.x).ice, rock = stone(h.x > ZONES[3].x && h.x < ZONES[4].x ? COOL_STONE : WARM_STONE, n + 80, 7, 9);
+  const ice = !!segmentAt(h.x).ice, rock = stone(h.x > FALLS && h.x < FALLS_END ? COOL_STONE : WARM_STONE, n + 80, 7, 9);
   for (const d of [-1, 1]) {
     const edge = d < 0 ? h.x - 1 : h.x + h.w, top = groundAt(edge) - GROUND_TOP;
     for (let y = top; y < DEPTH; y++) {
@@ -116,7 +118,7 @@ function paintChunk(x0: number) {
     const a = GROUND[i - 1].y, b = GROUND[i].y, up = b < a, edge = GROUND[i].x - x0;
     if (edge < -30 || edge > CHUNK + 30 || pitAt(GROUND[i].x)) continue;
     const hi = Math.min(a, b) - GROUND_TOP, lo = Math.max(a, b) - GROUND_TOP;
-    const wall = stone(GROUND[i].x > ZONES[3].x && GROUND[i].x < ZONES[4].x ? COOL_STONE : WARM_STONE, i, 7, 9);
+    const wall = stone(GROUND[i].x > FALLS && GROUND[i].x < FALLS_END ? COOL_STONE : WARM_STONE, i, 7, 9);
     for (let y = hi; y < lo + 5; y++) {
       const w = 13 + (Math.floor(y / 7) & 1) * 4;
       for (let k = 0; k < w; k++) {
@@ -186,7 +188,7 @@ export function hills(f: number, margin: number) {
   const at = (x: number) => Math.round(170 - 40 - roll(x));
   for (let k = 0; k < w / 3.4; k++) {
     const x = Math.round(hash(k, 0, 15) * w), zone = ((x - margin) / f);
-    const wood = zone > 2700 && zone < 4700 ? 1 : 0.4;
+    const wood = zone > 3900 && zone < 5900 ? 1 : 0.4;
     if (fbm(x / 60, 0, 16) + hash(k, 1, 15) * 0.4 > 0.45 + wood * 0.45) continue;
     const down = Math.floor(hash(k, 2, 15) * 20), h = 9 + Math.floor(hash(k, 3, 15) * 11 * (0.6 + wood * 0.7)), base = at(x) + down + 2;
     for (let j = 0; j < h; j++) {
@@ -196,7 +198,7 @@ export function hills(f: number, margin: number) {
   }
   for (let k = 0; k < 64; k++) {
     const x = Math.round(margin + hash(k, 5, 17) * LEVEL_WIDTH * f), zone = (x - margin) / f;
-    if (zone > 2700 && zone < 5700) continue;
+    if (zone > 3900 && zone < 6900) continue;
     const bw = 13 + Math.floor(hash(k, 6, 17) * 8), base = at(x) + 8 + Math.floor(hash(k, 7, 17) * 16);
     s.rect(x, base - 8, bw, 9, 0xa99b9c); s.rect(x + bw * 0.6, base - 8, bw * 0.4, 9, 0x7f7f9c);
     s.rect(x + 3, base - 5, 3, 3, 0xffd98a); s.rect(x + bw - 5, base - 5, 2, 3, 0xffd98a);

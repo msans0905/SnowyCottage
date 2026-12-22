@@ -99,6 +99,10 @@
 | `grunt-jump` | He jumps |
 | `grunt-punch` | He punches |
 | `grunt-dunk` | He goes up for a dunk |
+| `grunt-charge` | He strains as his charge turns red |
+| `grunt-dash` | He dashes |
+| `grunt-run` | About once a second while he runs |
+| `grunt-hurt` | He is hit |
 | `slam` | The dunk lands |
 | `dunked-on` | It gets someone |
 | `change-back` | The buzzer, when time is up |

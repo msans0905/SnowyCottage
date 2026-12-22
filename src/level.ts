@@ -2,22 +2,23 @@ import { BUILDINGS, ridge, type BuildingName } from './buildings.ts';
 
 // The whole map is data. World units are art pixels, y grows downward.
 
-export type ZoneId = 'village' | 'market' | 'forest' | 'falls' | 'hill';
+export type ZoneId = 'village' | 'market' | 'beaverton' | 'forest' | 'falls' | 'hill';
 
 export interface Zone { id: ZoneId; name: string; x: number }
 
 export const ZONES: Zone[] = [
   { id: 'village', name: 'Cottage Row', x: 0 },
   { id: 'market', name: 'Market Square', x: 1450 },
-  { id: 'forest', name: 'Pinewood Trail', x: 2900 },
-  { id: 'falls', name: 'Frozen Falls', x: 4400 },
-  { id: 'hill', name: 'Lantern Hill', x: 5800 },
+  { id: 'beaverton', name: 'Beaverton', x: 2900 },
+  { id: 'forest', name: 'Pinewood Trail', x: 4100 },
+  { id: 'falls', name: 'Frozen Falls', x: 5600 },
+  { id: 'hill', name: 'Lantern Hill', x: 7000 },
 ];
 
-export const LEVEL_WIDTH = 7200;
+export const LEVEL_WIDTH = 8400;
 export const START = { x: 205, y: 220 };
 /** The lodge door. Reaching it finishes the map. */
-export const GOAL_X = 6936;
+export const GOAL_X = 8136;
 
 export interface GroundSegment { x: number; y: number; ice?: boolean }
 
@@ -25,11 +26,12 @@ export interface GroundSegment { x: number; y: number; ice?: boolean }
 export const GROUND: GroundSegment[] = [
   { x: 0, y: 220 }, { x: 560, y: 204 }, { x: 860, y: 220 }, { x: 1080, y: 204 }, { x: 1240, y: 188 },
   { x: 1900, y: 204 }, { x: 2200, y: 188 }, { x: 2500, y: 204 },
-  { x: 3060, y: 180 }, { x: 3240, y: 160 }, { x: 3480, y: 184 }, { x: 3700, y: 200 },
-  { x: 3760, y: 214, ice: true }, { x: 4060, y: 196 }, { x: 4260, y: 172 },
-  { x: 4560, y: 148 }, { x: 4720, y: 124 }, { x: 4920, y: 148 }, { x: 5080, y: 172 },
-  { x: 5200, y: 186, ice: true }, { x: 5560, y: 164 }, { x: 5700, y: 140 },
-  { x: 5980, y: 120 }, { x: 6160, y: 100 }, { x: 6350, y: 80 }, { x: 6550, y: 60 },
+  { x: 3340, y: 190 }, { x: 3518, y: 204 },
+  { x: 4260, y: 180 }, { x: 4440, y: 160 }, { x: 4680, y: 184 }, { x: 4900, y: 200 },
+  { x: 4960, y: 214, ice: true }, { x: 5260, y: 196 }, { x: 5460, y: 172 },
+  { x: 5760, y: 148 }, { x: 5880, y: 124 }, { x: 6120, y: 148 }, { x: 6280, y: 172 },
+  { x: 6400, y: 186, ice: true }, { x: 6760, y: 164 }, { x: 6900, y: 140 },
+  { x: 7180, y: 120 }, { x: 7360, y: 100 }, { x: 7550, y: 80 }, { x: 7750, y: 60 },
 ];
 
 export function segmentAt(x: number): GroundSegment {
@@ -46,10 +48,13 @@ export interface Pit { x: number; w: number }
 
 /** Holes in the ground. Fall in and you are dropped back from the sky. Keep houses and props clear of them. */
 export const PITS: Pit[] = [
-  { x: 1420, w: 42 }, { x: 2178, w: 54 }, { x: 3462, w: 56 },
-  { x: 3806, w: 80 }, { x: 3934, w: 80 },             // under the bridge
-  { x: 5132, w: 46 }, { x: 5308, w: 192 },            // the wide one is crossed on ice
-  { x: 5756, w: 52 }, { x: 6622, w: 42 },
+  { x: 1420, w: 42 }, { x: 2178, w: 54 },
+  { x: 3590, w: 374 },                                // the beaver pond
+  { x: 4480, w: 238 },                                // the gully
+  { x: 5006, w: 208 },                                // under the broken bridge
+  { x: 5950, w: 150 }, { x: 6332, w: 46 },
+  { x: 6460, w: 280 },                                // the lake
+  { x: 6956, w: 52 }, { x: 7822, w: 54 },
 ];
 export const pitAt = (x: number) => PITS.find((h) => x >= h.x && x < h.x + h.w);
 /** Like groundAt, but with nothing to stand on over a pit. */
@@ -68,14 +73,15 @@ export const HOUSES: Building[] = [
   { x: 590, kind: 'cottage', flip: true }, { x: 885, kind: 'bigHouse' }, { x: 1276, kind: 'gardenCottage', flip: true },
   { x: 1470, kind: 'townhouse' }, { x: 1772, kind: 'shop', flip: true }, { x: 2070, kind: 'townhouse', flip: true },
   { x: 2370, kind: 'shop' }, { x: 2520, kind: 'townhouse' }, { x: 2740, kind: 'cottage', flip: true },
-  { x: 3525, kind: 'cabin' }, { x: 4085, kind: 'cabin', flip: true },
-  { x: 5820, kind: 'stoneCottage' }, { x: 6000, kind: 'cottage', flip: true }, { x: 6184, kind: 'gardenCottage' },
-  { x: 6384, kind: 'cottage' }, { x: GOAL_X - BUILDINGS.lodge.half, kind: 'lodge' },
+  { x: 3046, kind: 'cabin' }, { x: 3210, kind: 'shop', flip: true },
+  { x: 4725, kind: 'cabin' }, { x: 5285, kind: 'cabin', flip: true },
+  { x: 7020, kind: 'stoneCottage' }, { x: 7200, kind: 'cottage', flip: true }, { x: 7384, kind: 'gardenCottage' },
+  { x: 7584, kind: 'cottage' }, { x: GOAL_X - BUILDINGS.lodge.half, kind: 'lodge' },
 ];
 
 export type PropKind =
   | 'barrel' | 'lamp' | 'bush' | 'shrub' | 'bare' | 'pine' | 'pineTall' | 'well' | 'fence' | 'snowman'
-  | 'fountain' | 'bigTree' | 'tower' | 'icefall' | 'crystal' | 'rock' | 'woodpile' | 'sign' | 'stallRed' | 'stallGreen' | 'stallBlue';
+  | 'fountain' | 'bigTree' | 'tower' | 'icefall' | 'crystal' | 'rock' | 'woodpile' | 'sign' | 'beaverton' | 'beaver' | 'squatRed' | 'squatBlue' | 'stallRed' | 'stallGreen' | 'stallBlue';
 
 /** x is the centre of the prop. */
 export const PROPS: [PropKind, number][] = [
@@ -84,19 +90,22 @@ export const PROPS: [PropKind, number][] = [
   ['well', 1120], ['fence', 1170], ['pine', 1212], ['lamp', 1258], ['shrub', 1262],
   ['stallRed', 1606], ['fountain', 1690], ['lamp', 1582], ['lamp', 1756], ['barrel', 1890],
   ['stallGreen', 1950], ['stallBlue', 2026], ['lamp', 1990], ['bigTree', 2262], ['tower', 2325], ['barrel', 1644],
-  ['lamp', 2492], ['stallRed', 2660], ['barrel', 2700], ['stallGreen', 2876], ['sign', 2920],
-  ['pine', 2955], ['pineTall', 3000], ['bush', 3040], ['pine', 3085], ['pineTall', 3140], ['woodpile', 3190], ['pine', 3222],
-  ['pineTall', 3275], ['bare', 3330], ['pine', 3380], ['pineTall', 3440], ['snowman', 3724], ['woodpile', 3676],
-  ['pine', 3690], ['bush', 3746], ['lamp', 4076], ['pine', 4245], ['pineTall', 4300], ['bare', 4360], ['sign', 4395],
-  ['icefall', 4490], ['crystal', 4440], ['rock', 4545], ['pine', 4590], ['icefall', 4650], ['crystal', 4705],
-  ['icefall', 4830], ['rock', 4745], ['crystal', 4900], ['pine', 4950], ['icefall', 5020], ['rock', 5065], ['crystal', 5104],
-  ['icefall', 5620], ['crystal', 5580], ['rock', 5680], ['bare', 5716], ['lamp', 5742],
-  ['lamp', 5972], ['lamp', 6152], ['lamp', 6342], ['lamp', 6540], ['shrub', 6170],
-  ['bigTree', 6690], ['lamp', 6590], ['lamp', 6780], ['barrel', 6860], ['fence', 6820],
-  ['lamp', 7112], ['pineTall', 7150], ['pine', 7185],
+  ['lamp', 2492], ['stallRed', 2660], ['barrel', 2700], ['stallGreen', 2876],
+  ['beaverton', 2976], ['lamp', 3198], ['barrel', 3316], ['pineTall', 3432], ['bush', 3366], ['squatRed', 3404], ['squatBlue', 3462], ['shrub', 3496],
+  ['pine', 3534], ['beaver', 3562], ['pine', 4005], ['woodpile', 4045], ['lamp', 4086],
+  ['sign', 4120],
+  ['pine', 4155], ['pineTall', 4200], ['bush', 4240], ['pine', 4285], ['pineTall', 4340], ['woodpile', 4390], ['pine', 4422],
+  ['pineTall', 4458], ['snowman', 4924], ['woodpile', 4876],
+  ['pine', 4890], ['bush', 4946], ['lamp', 5276], ['pine', 5445], ['pineTall', 5500], ['bare', 5560], ['sign', 5595],
+  ['icefall', 5690], ['crystal', 5640], ['rock', 5745], ['pine', 5790], ['icefall', 5850], ['crystal', 5905],
+  ['crystal', 6150], ['pine', 6180], ['icefall', 6220], ['rock', 6265], ['crystal', 6304],
+  ['icefall', 6820], ['crystal', 6780], ['rock', 6880], ['bare', 6916], ['lamp', 6942],
+  ['lamp', 7172], ['lamp', 7352], ['lamp', 7542], ['lamp', 7740], ['shrub', 7370],
+  ['bigTree', 7890], ['lamp', 7790], ['lamp', 7980], ['barrel', 8060], ['fence', 8020],
+  ['lamp', 8312], ['pineTall', 8350], ['pine', 8385],
 ];
 
-export type PlatformKind = 'roof' | 'plank' | 'awning' | 'ledge' | 'bridge' | 'crates';
+export type PlatformKind = 'roof' | 'plank' | 'awning' | 'ledge' | 'bridge' | 'crates' | 'pillar';
 
 /** One-way: jump up through it, land on top, hold down to drop. */
 export interface Platform { x: number; y: number; w: number; kind: PlatformKind }
@@ -109,21 +118,32 @@ const STALL_W = 58;
 export const STALL_UP = 46;
 
 export const PLATFORMS: Platform[] = [
-  // Cottage Row
-  p('crates', 366, 18, 28), p('plank', 760, 48, 56), p('plank', 826, 84, 44),
-  p('crates', 1036, 18, 28), p('plank', 1066, 50, 60), p('plank', 1150, 88, 56),
-  // Market Square
-  p('plank', 1716, 80, 48), p('plank', 1990, 88, 44), p('crates', 2466, 18, 28), p('plank', 2700, 84, 46),
-  // Pinewood Trail
-  p('plank', 3020, 44, 52), p('plank', 3110, 72, 58), p('plank', 3205, 104, 56), p('plank', 3300, 84, 60),
-  p('plank', 3400, 60, 56), ...[0, 1, 2, 3, 4, 5].map((i) => p('bridge', 3772 + i * 46, 32, 46)), p('plank', 4270, 48, 60), p('plank', 4345, 82, 48),
-  // Frozen Falls
-  p('ledge', 4420, 42, 56), p('ledge', 4500, 78, 52), p('ledge', 4610, 66, 60), p('ledge', 4740, 52, 56),
-  p('ledge', 4820, 88, 64), p('ledge', 4940, 64, 56), p('ledge', 5040, 40, 48),
-  p('ledge', 5230, 38, 60), p('ledge', 5312, 24, 72), p('ledge', 5408, 24, 72), p('ledge', 5590, 52, 60),
-  // Lantern Hill
-  p('crates', 5950, 18, 28), p('crates', 6130, 18, 28), p('crates', 6318, 18, 28), p('plank', 6560, 56, 52),
-  p('plank', 6744, 50, 60),
+  // Cottage Row: steps up to the rooftops
+  p('crates', 366, 18, 28), p('plank', 746, 46, 44), p('plank', 802, 84, 40), p('plank', 842, 120, 38),
+  p('crates', 1036, 18, 28), p('plank', 1066, 50, 50), p('plank', 1130, 88, 44), p('plank', 1190, 124, 40),
+  // Market Square: a second storey over the stalls
+  p('plank', 1636, 84, 40), p('plank', 1704, 116, 44), p('plank', 1908, 84, 40), p('plank', 1990, 112, 44),
+  p('crates', 2466, 18, 28), p('plank', 2700, 84, 46), p('plank', 2850, 84, 40),
+  // Beaverton: the beaver pond. Small stones below, breakable ice above
+  p('plank', 3176, 70, 38),
+  p('pillar', 3640, 12, 30), p('pillar', 3724, 36, 28), p('pillar', 3806, 10, 34), p('pillar', 3890, 34, 28),
+  p('ledge', 3676, 80, 36), p('ledge', 3764, 100, 34), p('ledge', 3850, 86, 32),
+  // Pinewood Trail: up through the trees, over the gully, then what is left of the bridge
+  p('plank', 4214, 44, 44), p('plank', 4290, 72, 44), p('plank', 4364, 100, 40), p('plank', 4424, 84, 40),
+  p('pillar', 4532, 14, 30), p('pillar', 4616, 40, 28), p('ledge', 4494, 84, 34), p('ledge', 4572, 104, 34), p('ledge', 4654, 86, 34),
+  p('bridge', 4972, 32, 46), p('bridge', 5018, 32, 40), p('bridge', 5108, 46, 34), p('bridge', 5192, 32, 46),
+  p('pillar', 5070, 6, 26), p('pillar', 5152, 12, 26), p('ledge', 5056, 84, 34), p('ledge', 5140, 100, 34),
+  p('plank', 5470, 48, 52), p('plank', 5545, 82, 44),
+  // Frozen Falls: a climb, a chasm at the top, and the lake
+  p('ledge', 5620, 42, 46), p('ledge', 5700, 78, 42), p('ledge', 5790, 104, 40), p('ledge', 5810, 56, 50), p('ledge', 5880, 84, 36),
+  p('pillar', 5996, 26, 30), p('ledge', 5950, 66, 34), p('ledge', 6030, 92, 38), p('ledge', 6072, 46, 30),
+  p('ledge', 6140, 64, 50), p('ledge', 6240, 40, 44),
+  p('ledge', 6420, 34, 40), p('ledge', 6512, 14, 34), p('pillar', 6600, 38, 30), p('ledge', 6684, 12, 28),
+  p('ledge', 6470, 72, 34), p('ledge', 6556, 96, 32), p('ledge', 6640, 90, 34), p('ledge', 6790, 52, 60),
+  // Lantern Hill: from roof to roof
+  p('crates', 7150, 18, 28), p('crates', 7330, 18, 28), p('crates', 7518, 18, 28),
+  p('plank', 7144, 84, 34), p('plank', 7328, 84, 34), p('plank', 7514, 84, 34),
+  p('plank', 7760, 56, 48), p('plank', 7884, 92, 40), p('plank', 7944, 50, 60),
   // Things already in the scenery that you can stand on
   ...PROPS.filter(([k]) => k.startsWith('stall')).map(([, x]) => p('awning', x - STALL_W / 2, STALL_UP, STALL_W)),
   ...HOUSES.map((h): Platform => {

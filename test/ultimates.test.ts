@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ROSTER, type CharacterName } from '../src/characters.ts';
-import { PLATFORMS, groundAt } from '../src/level.ts';
+import { hurtBox } from '../src/combat.ts';
+import { PLATFORMS, floorAt, groundAt } from '../src/level.ts';
 import { NO_INPUT, type Input } from '../src/physics.ts';
 import { BLEED, BUY, CONFUSED, DEBT, FALCONS, HAT, HOOPS, REEL, RHINO, SHIELD, SPIN, ULTS, falconLimit, reelAt, symbolFrom } from '../src/ultimates.ts';
 import { chance } from '../src/chance.ts';
@@ -108,8 +109,8 @@ test('Huh flies level until a wall or something breakable', () => {
     assert.equal(w.projectiles.length, 0);
     return at;
   };
-  const ledge = PLATFORMS.find((f) => f.kind === 'ledge')!;
-  assert.ok(Math.abs(far(4340, 1) - ledge.x) < 40);           // the first ice pillar
+  const ledge = PLATFORMS.find((f) => f.kind === 'ledge' && floorAt(f.x + f.w / 2) < Infinity)!;
+  assert.ok(Math.abs(far(5540, 1) - ledge.x) < 40);           // the first ice pillar
   assert.ok(far(500, 1) > 1000);                              // over one low step, then a wall
   assert.ok(far(2800, -1) < 2600);
 });
@@ -340,4 +341,19 @@ test('time running out mid-dunk does not spoil it', () => {
   run(w, 81, (i) => [{ punch: i < 80 }]); assert.equal(p.action, 'dunk');
   p.hoops = 3; run(w, 15); assert.equal(p.hoops, 1);
   run(w, 40); assert.ok(w.fighters[1].gone && !p.hoops);
+});
+
+test('the star is a bigger target with a longer reach, and only while it lasts', () => {
+  const w = star(32), [seb, other] = w.fighters, box = hurtBox(seb);
+  assert.deepEqual([box.w, box.h], [18, 42]);
+  assert.ok(box.h > hurtBox(other).h * 1.5);
+  const lands = (w: World) => { let n = 0; for (let i = 0; i < 20; i++) { stepWorld(w, [press({ punch: i < 2 })]); n += w.hits.length; } return n; };
+  assert.equal(lands(w), 1); assert.equal(lands(setup('Seb', 32)), 0);
+  seb.hoops = 0; assert.equal(hurtBox(seb).h, hurtBox(other).h);
+});
+
+test('charging a punch does not slow the star, but still slows everyone else', () => {
+  const runs = (w: World, punch: boolean) => { const p = w.fighters[0], { x } = p; for (let i = 0; i < 70; i++) stepWorld(w, [press({ right: true, punch })]); assert.equal(p.action, punch ? 'charge' : 'none'); return p.x - x; };
+  assert.equal(runs(star(), true), runs(star(), false));
+  assert.ok(runs(setup('Seb'), true) < runs(setup('Seb'), false) * 0.9);
 });
