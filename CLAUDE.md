@@ -120,7 +120,7 @@ Before calling a change done, run `npm test` and `npm run build`. For anything v
 
 `Rules and lore.md` explains the game to players: the idea, the controls and every racer's ability. Update it whenever a rule, control, racer or ability changes, in plain words with no code. A test checks that every racer is in it.
 
-`DevTools.md` has the user's own steps for opening the game. Keep it correct if the commands change.
+`DevTools.md` has the user's own steps for opening the game, and `Online play instructions.md` the steps for the host and for friends in a party. Keep both correct if the commands or the menus change.
 
 ## Multiplayer
 

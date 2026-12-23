@@ -12,6 +12,8 @@ cd ~/SnowyCottage && npm run party
 2. Friends join the **same Wi-Fi** and type the address shown at the bottom of your screen into their browser, including the `http://`.
 3. Everyone picks a racer and presses **Space** to lock it in (on a phone, tap the racer again). Once everyone has, you press **Space** again, choose a map with the arrows, and press **Space** to start.
 
+The full steps, with what to tell your friend, are in `Online play instructions.md`.
+
 Keep Terminal open, the lid open and your Mac plugged in. If you close it, the party ends for everyone.
 
 ## Play alone
