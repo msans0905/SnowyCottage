@@ -1,16 +1,17 @@
-import { ROSTER, type CharacterName } from './characters.ts';
-import { START, groundAt } from './level.ts';
-import { DT, NO_INPUT, type Input } from './physics.ts';
-import { Music } from './music.ts';
-import { PLOPPED, TALLIED, Scene } from './scene.ts';
-import { dogWeather } from './dog.ts';
-import { ANNOUNCED, CLOSING, announcement, FINALE, FINALE_X, newFinale, stepFinale, type Finale } from './finale.ts';
-import { noTally, onFire, scoreRace, type Tally, type Wins } from './tally.ts';
-import { Party } from './party.ts';
-import { cardUnder, moveToFree, type Direction } from './select.ts';
-import { Speakers } from './speakers.ts';
-import { TIMES, WEATHERS, skyOf } from './weather.ts';
-import { createWorld, stepWorld } from './world.ts';
+import { rivalry } from './game/rivals.ts';   // RIVALS
+import { ROSTER, type CharacterName } from './game/characters.ts';
+import { MAP, MAPS, MAP_IDS, START, groundAt, type MapId } from './maps/level.ts';
+import { DT, NO_INPUT, type Input } from './game/physics.ts';
+import { Music } from './audio/music.ts';
+import { PLOPPED, TALLIED, Scene } from './screen/scene.ts';
+import { dogWeather } from './game/dog.ts';
+import { ANNOUNCED, CLOSING, announcement, FINALE, newFinale, stepFinale, type Finale } from './game/finale.ts';
+import { noTally, onFire, scoreRace, type Tally, type Wins } from './game/tally.ts';
+import { Party } from './net/party.ts';
+import { cardUnder, mapUnder, moveToFree, onBack, type Direction } from './screen/select.ts';
+import { Speakers } from './audio/speakers.ts';
+import { TIMES, WEATHERS, skyOf } from './game/weather.ts';
+import { createWorld, stepWorld } from './game/world.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const status = document.querySelector<HTMLElement>('#status')!;
@@ -42,7 +43,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') { if (!e.repeat) switchMusic(); return; }
   if (choosing) {
     const dir = CHOICE_KEYS[e.code];
-    if (dir) move(dir);
+    if (e.code === 'Escape' && picking === 'map') { if (!e.repeat) backToRacers(); }
+    else if (dir) move(dir);
     else if (e.code === 'Space' || e.code === 'Enter') { if (!e.repeat) begin(); }
     else return;
     e.preventDefault();
@@ -69,7 +71,13 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-key]')) {
 }
 canvas.addEventListener('pointerdown', (e) => {
   if (choosing) {
-    const i = cardUnder(e.offsetX * canvas.width / canvas.clientWidth, e.offsetY * canvas.height / canvas.clientHeight, scene.w, scene.h);
+    const x = e.offsetX * canvas.width / canvas.clientWidth, y = e.offsetY * canvas.height / canvas.clientHeight;
+    if (picking === 'map') {
+      const at = MAP_IDS[mapUnder(x, y, scene.w, scene.h)];
+      if (onBack(x, y)) backToRacers(); else if (at === map) begin(); else if (at) chooseMap(at);
+      return;
+    }
+    const i = cardUnder(x, y, scene.w, scene.h);
     if (i < 0) return;
     if (ROSTER[i] === racer) begin(); else choose(i);
   } else if (party) { if (party.lobby?.host && party.lobby.phase === 'over' && over > SKIP) party.send({ t: 'lobby' }); }
@@ -93,6 +101,10 @@ let racer: CharacterName = ROSTER[0];
 let world = createWorld([racer], false);
 let boxes = false;
 let choosing = true;
+/** A racer first, then where to race. In a party only the host gets to the maps. */
+let picking: 'racer' | 'map' = 'racer';
+/** ?map=cuba starts with that one chosen. */
+let map: MapId = MAP_IDS.find((id) => id === new URLSearchParams(location.search).get('map')) ?? 'cottage';
 let racing: Party['race'] = null;
 let started = false;
 let time = 0;
@@ -121,12 +133,12 @@ function afterRace() {
   if (!party && closing < CLOSING) { closing++; return; }
   over++;
   if (over === 1 && !party) {
-    solo = scoreRace(solo, [{ racer, won: true }]);
+    solo = scoreRace(solo, [{ racer, won: world.fighters[0].place === 1 }]);   // only the bots can beat you here
     for (const key of ['wins', 'streaks'] as const) sessionStorage.setItem(key, JSON.stringify(solo[key]));
   }
   if (over === FINALE.result) {
     finale = newFinale(world, tally().losses);
-    scene.me = 0; scene.look = FINALE_X; scene.snap(finale.world); speakers.reset();
+    scene.me = 0; scene.look = MAP.finale; scene.snap(finale.world); speakers.reset();
     document.body.classList.add('finale');
   }
   if (!finale) return;
@@ -135,7 +147,7 @@ function afterRace() {
   if (finale.open !== open) speakers.play('race/door');
   if (finale.age === ANNOUNCED && dogWeather(finale.world.sky)) speakers.play('race/woof');
   if (finale.age === ANNOUNCED && winners.length) status.textContent = announcement(finale).join(' ');
-  if (over === BOARD + TALLIED) speakers.play(winners.some((n) => onFire(tally().streaks[n])) ? 'race/streak' : 'race/tally');
+  if (over === BOARD + TALLIED) speakers.play(winners.some((n) => onFire(tally().streaks[n as CharacterName])) ? 'race/streak' : 'race/tally');
   if (over === BOARD + PLOPPED) {
     const last = finale.world.fighters.filter((f) => f.losses).map((f) => f.character);
     if (last.length) { speakers.play('race/plop'); status.textContent = `${last.join(' and ')} came last.`; }
@@ -149,17 +161,18 @@ function partyChanged() {
   const { lobby, race } = party;
   if (race) {
     if (!choosing && race === racing) return;
-    racing = race; choosing = false; endAsked = 0;
+    racing = race; choosing = false; picking = 'racer'; endAsked = 0;
     held.clear(); fresh.clear();
     scene.me = race.me; world = race.view();
     show();
     status.textContent = 'The race is starting.';
   } else {
     choosing = true; racing = null;
-    if (lobby) racer = lobby.me;
+    if (lobby) { racer = lobby.me; map = lobby.map; }
+    if (!lobby?.host || lobby.phase !== 'lobby' || lobby.ready.length < lobby.racers.length) picking = 'racer';
     // everyone who has joined waits in the street, you at the front
     scene.me = 0;
-    world = createWorld([racer, ...(lobby?.racers ?? []).filter((r) => r !== racer)], false, 1, tally());
+    world = createWorld([racer, ...(lobby?.racers ?? []).filter((r) => r !== racer)], false, 1, tally(), undefined, map);
     show();
     status.textContent = notes().join('. ');
   }
@@ -179,7 +192,8 @@ function partyKey(e: KeyboardEvent) {
 /** What the player should do next. */
 function notes(): string[] {
   const skip = touch ? 'Tap to choose your next BSTL member' : 'Space to choose your next BSTL member';
-  if (!party) return over ? (over > SKIP ? [skip] : []) : [touch ? 'Tap a racer, tap again to start' : 'Arrows to choose, Space to start'];
+  if (picking === 'map') return [touch ? 'Tap a map, tap it again to start' : 'Arrows to choose, Space to start, Esc to go back'];
+  if (!party) return over ? (over > SKIP ? [skip] : []) : [touch ? 'Tap a racer, tap again to go on' : 'Arrows to choose, Space to go on'];
   const l = party.lobby;
   if (!l) return [party.trouble];
   if (over) return over > SKIP && l.host ? [skip] : [];
@@ -188,7 +202,7 @@ function notes(): string[] {
   const slow = l.racers.filter((r) => !l.ready.includes(r)), n = l.racers.length;
   const next = slow.includes(l.me) ? (touch ? `Tap ${l.me} again to lock in` : `Arrows to choose, Space to lock in ${l.me}`)
     : slow.length ? `Waiting for ${slow.length > 3 ? `${slow.length} more` : slow.join(', ')} to lock in`
-    : l.host ? `Everyone is ready, ${touch ? 'tap your racer' : 'Space'} to start` : 'Everyone is ready, waiting for the host';
+    : l.host ? `Everyone is ready, ${touch ? 'tap your racer' : 'Space'} to choose a map` : 'Everyone is ready, waiting for the host';
   return [...(l.host ? [`Friends open ${l.address}`] : []), `${n - slow.length} of ${n} ready. ${next}`];
 }
 
@@ -196,6 +210,7 @@ function notes(): string[] {
 const taken = (): CharacterName[] => [...(party?.lobby?.racers ?? []), ...(party && !party.lobby?.host ? ['Dev' as const] : [])];   // DEV
 
 function move(dir: Direction) {
+  if (picking === 'map') { chooseMap(MAP_IDS[(MAP_IDS.indexOf(map) + (dir === 'left' || dir === 'up' ? MAP_IDS.length - 1 : 1)) % MAP_IDS.length]); return; }
   const i = ROSTER.indexOf(racer), to = moveToFree(i, dir, taken());
   if (to !== i) choose(to);
 }
@@ -216,13 +231,38 @@ function choose(i: number) {
   status.textContent = `${racer} selected.`;
 }
 
+/** Everyone here, waiting where the race will start. */
+function wait() {
+  world = createWorld([racer, ...(party?.lobby?.racers ?? []).filter((r) => r !== racer)], false, 1, tally(), undefined, map);
+  scene.me = 0;
+  show();
+}
+
+function openMaps() {
+  picking = 'map';
+  speakers.play('menu/ready');
+  wait();
+  status.textContent = `Choose a map. ${MAPS[map].name} selected.`;
+}
+
+function chooseMap(to: MapId) {
+  speakers.play('menu/move');
+  map = to;
+  if (party) party.send({ t: 'map', map });
+  wait();
+  status.textContent = `${MAPS[map].name} selected.`;
+}
+
+function backToRacers() {
+  picking = 'racer';
+  speakers.play('menu/move');
+}
+
 function openSelect() {
-  choosing = true;
+  choosing = true; picking = 'racer';
   document.body.classList.add('choosing');
   held.clear(); fresh.clear();
-  scene.me = 0;
-  world = createWorld([racer], false, 1, solo);
-  show();
+  wait();
   status.textContent = `Choose BSTL member. ${racer} selected.`;
 }
 
@@ -232,19 +272,22 @@ function begin() {
     if (!l) return;
     // first to lock in, then, for the host, to start once everyone has
     if (!l.ready.includes(l.me)) { speakers.play('menu/ready'); party.send({ t: 'ready' }); }
-    else if (l.host && l.phase === 'lobby' && l.ready.length === l.racers.length) { speakers.play('menu/start'); party.send({ t: 'start' }); }
+    else if (!l.host || l.phase !== 'lobby' || l.ready.length < l.racers.length) return;
+    else if (picking === 'racer') openMaps();
+    else { speakers.play('menu/start'); party.send({ t: 'start' }); }
     return;
   }
+  if (picking === 'racer') { openMaps(); return; }
   speakers.play('menu/start');
-  choosing = false;
+  choosing = false; picking = 'racer';
   document.body.classList.remove('choosing');
   restart();
 }
 
 function restart() {
-  const seed = Math.floor(Math.random() * 2 ** 31), sky = skyOf(seed), asked = new URLSearchParams(location.search);
-  // ?time=night and ?weather=storm choose what is otherwise luck
-  world = createWorld([racer], true, seed, solo, { time: TIMES.find((t) => t === asked.get('time')) ?? sky.time, weather: WEATHERS.find((w) => w === asked.get('weather')) ?? sky.weather });
+  const seed = Math.floor(Math.random() * 2 ** 31), sky = skyOf(seed, map), asked = new URLSearchParams(location.search);
+  // ?time=night and ?weather=storm choose what is otherwise luck, except that it never snows in Cuba
+  world = createWorld([racer], true, seed, solo, { time: TIMES.find((t) => t === asked.get('time')) ?? sky.time, weather: WEATHERS.find((w) => w === asked.get('weather') && !(w === 'snow' && MAPS[map].tropical)) ?? sky.weather }, map);
   scene.me = 0;
   const player = world.fighters[scene.me];
   time = 0; started = false; status.textContent = '';
@@ -298,13 +341,14 @@ function loop(now: number) {
     if (Object.values(input).some(Boolean)) started = true;
     stepWorld(world, [input]);
     if (started && !player.finished) time += DT;
-    if (player.finished && !done) status.textContent = `You reached Mass's cottage in ${Math.floor(time)} seconds.`;
-    scene.update(world); speakers.follow(world, scene.me, 0, ending()); afterRace();
+    const bots = rivalry(world);   // RIVALS
+    if (player.finished && !done) status.textContent = bots?.on ? `You finished in place ${player.place}.` : `${MAP.words.reached} ${Math.floor(time)} seconds.`;
+    scene.update(world); speakers.follow(world, scene.me, Math.max(0, bots?.left ?? 0), ending()); afterRace();
   }
   speakers.rumble(!choosing && world.sky.weather === 'storm');
   speakers.ambience(choosing ? null : world.sky.weather === 'clear' ? null : world.sky.weather === 'snow' ? 'weather/wind' : 'weather/rain');
   scene.render(out, finale?.world ?? world, {
-    time, started: started || !!party, touch, choosing, boxes, notes: notes(),
+    time, started: started || !!party, touch, choosing, boxes, notes: notes(), maps: picking === 'map' ? { at: map } : undefined,
     streaks: tally().streaks, losses: tally().losses, finale: finale ?? undefined,
     board: over > BOARD ? { ...tally(), age: over - BOARD } : undefined,
     party: party ? { taken: taken(), ready: party.lobby?.ready ?? [], count: racing?.count ?? 0, notice: performance.now() - endAsked < 3000 && endAsked ? 'Esc again to end the race for everyone' : '' } : undefined,

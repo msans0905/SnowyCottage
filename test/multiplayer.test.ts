@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ROSTER } from '../src/characters.ts';
-import { groundAt } from '../src/level.ts';
-import { NO_INPUT, type Input } from '../src/physics.ts';
-import { MAX_PLAYERS } from '../src/protocol.ts';
-import { createWorld, stepWorld, type World } from '../src/world.ts';
+import { ROSTER } from '../src/game/characters.ts';
+import { groundAt } from '../src/maps/level.ts';
+import { NO_INPUT, type Input } from '../src/game/physics.ts';
+import { MAX_PLAYERS } from '../src/net/protocol.ts';
+import { createWorld, stepWorld, type World } from '../src/game/world.ts';
 
 // What playing together on separate devices depends on.
 

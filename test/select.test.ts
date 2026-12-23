@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { ROSTER } from '../src/characters.ts';
-import { createPlayer } from '../src/physics.ts';
-import { CARD_H, CARD_W, cardAt, cardUnder, moveChoice, moveToFree } from '../src/select.ts';
+import { ROSTER } from '../src/game/characters.ts';
+import { createPlayer } from '../src/game/physics.ts';
+import { CARD_H, CARD_W, cardAt, cardUnder, moveChoice, moveToFree } from '../src/screen/select.ts';
 
 test('there is one racer for each reference picture, named after the file', (t) => {
   let files: string[];

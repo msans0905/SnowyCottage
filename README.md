@@ -1,7 +1,7 @@
 # Mass' Cottage
 platformer combat game
 
-So far: a character select screen and one map. You run and jump from a snowy cottage lane to Mass's cottage on a hill, and the scenery and the time of day change on the way. You can punch, smash and dash, break ice ledges and bridges, and fall into pits, but there are no rivals yet.
+Pick a racer, pick a map and get to the end first. Mass' Cottage runs from a snowy lane to a cottage on a hill, and Cuba runs from a resort lobby across the pool, the jungle and the beach and into the sea. You can punch, smash and dash, break ice ledges and bridges, and fall into pits, but there are no rivals yet.
 
 ## Run it
 
@@ -29,27 +29,22 @@ npm run build    # static site in dist/
 | N | Sound effects on or off |
 | H | Show hitboxes, for testing |
 
-On the select screen, use the arrow keys and Space, or click a racer twice. Phones get on-screen buttons. Two training dummies wander near the start to practise on.
+On the select screens, use the arrow keys and Space, or click a racer or a map twice. Esc goes back from the maps to the racers. Phones get on-screen buttons. Two training dummies wander near the start to practise on.
 
 Add `?x=3000` to the address to start further along the map.
 
 ## Where things are
 
-| File | What it holds |
+| Folder | What it holds |
 | --- | --- |
-| `src/level.ts` | The map as data: zones, ground heights, platforms, houses, props |
-| `src/characters.ts` | The racers: names, colours, hair and outfits |
-| `src/select.ts` | Layout and movement of the character select screen |
-| `src/combat.ts` | Hitboxes, and the stun, slow and push of each attack |
-| `server/` | The party host: who is in, and the one true copy of the race |
-| `src/party.ts`, `src/predict.ts`, `src/protocol.ts` | A device's side of the party |
-| `src/platforms.ts` | Which platforms break, how, and when they return |
-| `src/world.ts` | Everyone in the race, advanced one step at a time |
-| `src/dummy.ts` | The training dummies' wandering |
-| `src/physics.ts` | Movement, dash and attack timing. No drawing or browser code, so it can also run on a server |
-| `src/camera.ts` | How the view moves up and down |
-| `src/scene.ts` | Drawing, background layers, lighting and the colours of each zone (`MOODS`) |
-| `src/art/` | The pixel art, painted by code when the page loads |
+| `src/maps/` | The maps as data: zones, ground heights, water, platforms, houses, props |
+| `src/game/` | The rules: racers, movement, attacks, ultimates, shops, weather. No drawing or browser code, so it can also run on a server |
+| `src/screen/` | The camera, the sky, the menus' layout and everything drawn on top |
+| `src/art/` | The pixel art, painted by code: `people`, `places`, `effects` and the `tools` they share |
+| `src/audio/` | Music and what sets each sound off. The sounds themselves are in `sounds/` |
+| `src/net/` | A device's side of the party |
 | `src/main.ts` | Keyboard, touch and the game loop |
+| `server/` | The party host: who is in, and the one true copy of the race |
+| `test/` | Checks for all of it, including that both maps can be finished |
 
-To add a house or a tree, add a line to `HOUSES` or `PROPS` in `src/level.ts`. To swap in hand-drawn art, return an image in place of the painted one in `src/art/`.
+To add a house or a tree, add a line to `houses` or `props` in `src/maps/village.ts` or `src/maps/cuba.ts`. To swap in hand-drawn art, return an image in place of the painted one in `src/art/`.

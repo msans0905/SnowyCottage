@@ -5,7 +5,7 @@ import { networkInterfaces } from 'node:os';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { FULL, PATH, REPLACED } from '../src/protocol.ts';
+import { FULL, PATH, REPLACED } from '../src/net/protocol.ts';
 import { Room, type Member } from './room.ts';
 
 // Hosts a party for everyone on the same Wi-Fi. Started by `npm run party`,

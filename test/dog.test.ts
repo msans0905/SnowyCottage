@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APART, COTTAGE_DOG, DOG_SPOTS, dogWeather, dogsNow, dogsOf } from '../src/dog.ts';
-import { COTTAGE, GOAL_X, PITS, SHOPS, START, floorAt, groundAt } from '../src/level.ts';
-import { LIGHTNING, TIMES, WEATHERS, newStorm, stepWeather, type Storm } from '../src/weather.ts';
-import { createWorld, stepWorld } from '../src/world.ts';
+import { APART, DOG_SPOTS, dogWeather, dogsNow, dogsOf } from '../src/game/dog.ts';
+import { COTTAGE, MAPS, GOAL_X, PITS, SHOPS, START, floorAt, groundAt } from '../src/maps/level.ts';
+import { LIGHTNING, TIMES, WEATHERS, newStorm, stepWeather, type Storm } from '../src/game/weather.ts';
+import { createWorld, stepWorld } from '../src/game/world.ts';
 
 test('Muttley is only on the road when rain is falling', () => {
   assert.deepEqual(WEATHERS.filter((weather) => dogWeather({ time: 'day', weather })), ['rain', 'storm']);   // the cottage goes by this too
@@ -27,7 +27,7 @@ test('he is always on level road, clear of pits, counters, the start and the fin
     assert.ok(x > START.x + 200 && x < GOAL_X - 150 && groundAt(x - 24) === groundAt(x + 24) && floorAt(x) !== Infinity && !PITS.some((h) => x > h.x - 40 && x < h.x + h.w + 40));
     for (const s of SHOPS) for (const o of s.spots) assert.ok(x < o.x - 40 || x > o.x + o.w + 40);
   }
-  assert.ok(COTTAGE_DOG > GOAL_X && COTTAGE_DOG < COTTAGE.x);
+  assert.ok(MAPS.cottage.dog > GOAL_X && MAPS.cottage.dog < COTTAGE.x);
 });
 
 const STORM = { time: 'day', weather: 'storm' } as const;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { NO_INPUT, createPlayer, step, type Input, type Player } from '../src/physics.ts';
+import { NO_INPUT, createPlayer, step, type Input, type Player } from '../src/game/physics.ts';
 
 const press = (o: Partial<Input>): Input => ({ ...NO_INPUT, ...o });
 const start = (set: Partial<Player> = {}) => Object.assign(createPlayer('Kai'), { x: 120 }, set);

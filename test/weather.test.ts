@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BANDITS, SERVE } from '../src/goods.ts';
-import { chance } from '../src/chance.ts';
-import { GOAL_X, PITS, SHOPS, START, floorAt, groundAt, spotOf } from '../src/level.ts';
-import { ICE, NO_INPUT, type Input } from '../src/physics.ts';
+import { DOG_SPOTS } from '../src/game/dog.ts';
+import { BANDITS, SERVE } from '../src/game/goods.ts';
+import { chance } from '../src/game/chance.ts';
+import { GOAL_X, PITS, SHOPS, START, floorAt, groundAt, indoors, spotOf, useMap } from '../src/maps/level.ts';
+import { ICE, NO_INPUT, type Input } from '../src/game/physics.ts';
 import { Room, COUNTDOWN } from '../server/room.ts';
-import { unpackWorld, type Snapshot } from '../src/protocol.ts';
-import { FIRE, LIGHTNING, TIMES, WEATHERS, WOOD, icePatches, skyOf, type Bolt, type Weather } from '../src/weather.ts';
-import { createWorld, stepWorld, type World } from '../src/world.ts';
+import { unpackWorld, type Snapshot } from '../src/net/protocol.ts';
+import { FIRE, LIGHTNING, TIMES, WEATHERS, WOOD, icePatches, skyOf, type Bolt, type Weather } from '../src/game/weather.ts';
+import { createWorld, stepWorld, type World } from '../src/game/world.ts';
 
 const press = (o: Partial<Input>): Input => ({ ...NO_INPUT, ...o });
 const run = (w: World, n: number, input: Partial<Input> = {}) => { for (let i = 0; i < n; i++) stepWorld(w, [press(input)]); return w; };
@@ -98,4 +99,14 @@ test('the hour, the weather and the storm reach every device exactly', () => {
   room.world!.sky = { time: 'night', weather: 'storm' };
   for (let i = 0; i < COUNTDOWN + 1200; i++) { room.tick(); if (i % 2 === 1 && got) { const w = unpackWorld(JSON.parse(JSON.stringify(got))); assert.deepEqual(w.storm, room.world!.storm); assert.deepEqual(w.sky, room.world!.sky); } }
   assert.ok(room.world!.storm.strikes > 1);
+});
+
+test('it never snows in Cuba, and lightning cannot reach anyone or anything indoors', () => {
+  for (let seed = 0; seed < 400; seed++) { const a = skyOf(seed), b = skyOf(seed, 'cuba'); assert.equal(a.time, b.time); assert.equal(b.weather, a.weather === 'snow' ? 'clear' : a.weather); }
+  let struck = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const w = createWorld(['Kai'], false, seed, {}, { time: 'day', weather: 'storm' }, 'cuba');
+    for (let i = 0; i < 1500; i++) { Object.assign(w.fighters[0], { x: 1000, y: groundAt(1000), vx: 0 }); stepWorld(w, []); struck += w.hits.length; for (const b of w.storm.bolts) assert.ok(b.kind === 'far' || !indoors(b.x), b.kind); }
+  }
+  assert.equal(struck, 0); assert.ok(WOOD.length > 10 && WOOD.every((o) => !indoors(o.x)) && DOG_SPOTS.every((x) => !indoors(x))); useMap('cottage');
 });

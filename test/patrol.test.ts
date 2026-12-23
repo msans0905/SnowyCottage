@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PITS, PLATFORMS, groundAt } from '../src/level.ts';
-import { beside, newAgent, runOff } from '../src/patrol.ts';
-import { createPlayer } from '../src/physics.ts';
+import { PITS, PLATFORMS, groundAt } from '../src/maps/level.ts';
+import { beside, newAgent, runOff } from '../src/game/patrol.ts';
+import { createPlayer } from '../src/game/physics.ts';
 
 const none: number[] = PLATFORMS.map(() => 0);
 

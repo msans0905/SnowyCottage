@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SURFACES, onIce } from '../src/ice.ts';
-import { GOAL_X, PITS, PLATFORMS, groundAt, pitAt } from '../src/level.ts';
-import { NO_INPUT, type Input } from '../src/physics.ts';
-import { breakable, REGROW } from '../src/platforms.ts';
+import { SURFACES, onIce } from '../src/game/ice.ts';
+import { GOAL_X, PITS, PLATFORMS, groundAt, pitAt } from '../src/maps/level.ts';
+import { NO_INPUT, type Input } from '../src/game/physics.ts';
+import { breakable, REGROW } from '../src/game/platforms.ts';
 import { Room } from '../server/room.ts';
-import { unpackWorld, type Snapshot } from '../src/protocol.ts';
-import { SKATES } from '../src/ultimates.ts';
-import { createWorld, stepWorld, type World } from '../src/world.ts';
+import { unpackWorld, type Snapshot } from '../src/net/protocol.ts';
+import { SKATES } from '../src/game/ultimates.ts';
+import { createWorld, stepWorld, type World } from '../src/game/world.ts';
 
 const press = (o: Partial<Input>): Input => ({ ...NO_INPUT, ...o });
 const place = (w: World, i: number, x: number, y = groundAt(x)) => Object.assign(w.fighters[i], { x, y, vx: 0, vy: 0, grounded: true });

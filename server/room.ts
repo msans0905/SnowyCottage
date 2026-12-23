@@ -1,12 +1,13 @@
-import { ROSTER, type CharacterName } from '../src/characters.ts';
-import type { Hit } from '../src/combat.ts';
-import type { Break } from '../src/platforms.ts';
-import { NO_INPUT } from '../src/physics.ts';
-import { MAX_PLAYERS, fromBits, packFighter, packPlatforms, type Lobby, type Phase, type Snapshot, type ToPlayer } from '../src/protocol.ts';
-import { CLOSING, FINALE_TIME } from '../src/finale.ts';
-import { cameLast, noTally, scoreLast, scoreRace, type Tally } from '../src/tally.ts';
-import { skyOf } from '../src/weather.ts';
-import { createWorld, stepWorld, type World } from '../src/world.ts';
+import { ROSTER, type CharacterName } from '../src/game/characters.ts';
+import type { Hit } from '../src/game/combat.ts';
+import type { Break } from '../src/game/platforms.ts';
+import { NO_INPUT } from '../src/game/physics.ts';
+import { MAX_PLAYERS, fromBits, packFighter, packPlatforms, type Lobby, type Phase, type Snapshot, type ToPlayer } from '../src/net/protocol.ts';
+import { CLOSING, FINALE_TIME } from '../src/game/finale.ts';
+import { cameLast, noTally, scoreLast, scoreRace, type Tally } from '../src/game/tally.ts';
+import { skyOf } from '../src/game/weather.ts';
+import { createWorld, stepWorld, type World } from '../src/game/world.ts';
+import { MAP_IDS, type MapId } from '../src/maps/level.ts';
 
 // The party: who is in it, and the one true copy of the race. No sockets or
 // timers here, so tests can run it directly.
@@ -37,6 +38,8 @@ export class Room {
   members: Member[] = [];
   phase: Phase = 'lobby';
   world: World | null = null;
+  /** Where the next race is. The host chooses. */
+  map: MapId = 'cottage';
   race = 0;
   count = 0;
   /** Kept until the host stops, through every race and whoever comes and goes. */
@@ -91,6 +94,9 @@ export class Room {
     } else if (d.t === 'ready') {
       if (m.slot < 0) m.ready = true;
       this.announce();
+    } else if (d.t === 'map' && m === this.host && this.phase === 'lobby') {
+      this.map = MAP_IDS.find((id) => id === d.map) ?? this.map;
+      this.announce();
     } else if (d.t === 'start' && m === this.host && this.phase === 'lobby' && this.members.every((o) => o.ready)) this.start();
     else if (d.t === 'lobby' && m === this.host && this.phase !== 'lobby') this.toLobby();
   }
@@ -98,7 +104,7 @@ export class Room {
   private start() {
     this.members.forEach((m, i) => Object.assign(m, { slot: i, queue: [], last: 0, ack: -1, quiet: 0 }));
     const seed = Math.floor(Math.random() * 2 ** 31);
-    this.world = createWorld(this.members.map((m) => m.racer), false, seed, this.tally, Room.sky(seed));
+    this.world = createWorld(this.members.map((m) => m.racer), false, seed, this.tally, Room.sky(seed, this.map), this.map);
     this.phase = 'race'; this.race++; this.count = COUNTDOWN; this.ending = 0; this.scored = false; this.shown = 0; this.steps = 0; this.hits = []; this.breaks = [];
     this.announce();
     this.broadcast();
@@ -114,7 +120,7 @@ export class Room {
   private announce() {
     const here = this.members.filter((m) => m.here), racers = here.map((m) => m.racer), ready = here.filter((m) => m.ready).map((m) => m.racer), host = this.host;
     for (const m of this.members) if (m.here) {
-      const lobby: Lobby = { t: 'lobby', phase: this.phase, racers, me: m.racer, slot: m.slot, host: m === host, address: this.address, ...this.tally, ready };
+      const lobby: Lobby = { t: 'lobby', phase: this.phase, racers, me: m.racer, slot: m.slot, host: m === host, map: this.map, address: this.address, ...this.tally, ready };
       m.send(JSON.stringify(lobby satisfies ToPlayer));
     }
   }
@@ -161,7 +167,7 @@ export class Room {
   private broadcast() {
     const world = this.world!, racing = this.members.filter((m) => m.slot >= 0).sort((a, b) => a.slot - b.slot);
     const snap: Snapshot = {
-      t: 'snap', r: this.race, count: this.count, end: this.phase === 'race' && this.ending > LAST_CALL - CLOSING ? LAST_CALL - this.ending + 1 : 0, f: world.fighters.map(packFighter), p: packPlatforms(world), j: world.projectiles, k: world.falcons, c: world.shut, seed: world.seed, sky: world.sky, w: world.storm, ice: world.ice,
+      t: 'snap', r: this.race, count: this.count, end: this.phase === 'race' && this.ending > LAST_CALL - CLOSING ? LAST_CALL - this.ending + 1 : 0, f: world.fighters.map(packFighter), p: packPlatforms(world), j: world.projectiles, k: world.falcons, c: world.shut, map: world.map, seed: world.seed, sky: world.sky, w: world.storm, ice: world.ice,
       a: racing.map((m) => m.ack), hits: this.hits, breaks: this.breaks,
     };
     this.hits = []; this.breaks = [];

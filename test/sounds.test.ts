@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import type { CharacterName } from '../src/characters.ts';
-import { GOAL_X, PITS, PLATFORMS, floorAt, groundAt } from '../src/level.ts';
-import { NO_INPUT, type Input } from '../src/physics.ts';
-import { Listener, SOUNDS } from '../src/sounds.ts';
-import { createWorld, stepWorld, type World } from '../src/world.ts';
+import type { CharacterName } from '../src/game/characters.ts';
+import { GOAL_X, PITS, PLATFORMS, floorAt, groundAt } from '../src/maps/level.ts';
+import { NO_INPUT, type Input } from '../src/game/physics.ts';
+import { Listener, SOUNDS } from '../src/audio/sounds.ts';
+import { createWorld, stepWorld, type World } from '../src/game/world.ts';
 
 const press = (o: Partial<Input>): Input => ({ ...NO_INPUT, ...o });
 const DIR = new URL('../sounds/', import.meta.url);
