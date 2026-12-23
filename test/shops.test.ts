@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { CharacterName } from '../src/characters.ts';
-import { chance } from '../src/chance.ts';
-import { BANDITS, BOOST, GHOST, SERVE, SHUT, SNOWBALL, STINK } from '../src/goods.ts';
-import { SHOPS, ZONES, PITS, floorAt, groundAt, shopLook, spotOf, zoneIndexAt } from '../src/level.ts';
-import { NO_INPUT, returnX, type Input } from '../src/physics.ts';
-import { newPlatforms } from '../src/platforms.ts';
-import { Listener } from '../src/sounds.ts';
-import { raided } from '../src/shops.ts';
-import { createWorld, stepWorld, type World } from '../src/world.ts';
+import type { CharacterName } from '../src/game/characters.ts';
+import { chance } from '../src/game/chance.ts';
+import { BANDITS, BOOST, GHOST, SERVE, SHUT, SNOWBALL, STINK } from '../src/game/goods.ts';
+import { SHOPS, ZONES, PITS, floorAt, groundAt, shopLook, spotOf, zoneIndexAt } from '../src/maps/level.ts';
+import { NO_INPUT, returnX, type Input } from '../src/game/physics.ts';
+import { newPlatforms } from '../src/game/platforms.ts';
+import { Listener } from '../src/audio/sounds.ts';
+import { raided } from '../src/game/shops.ts';
+import { createWorld, stepWorld, type World } from '../src/game/world.ts';
 
 const press = (o: Partial<Input>): Input => ({ ...NO_INPUT, ...o });
 const run = (w: World, n: number, input: (i: number) => Partial<Input>[] = () => []) => { for (let i = 0; i < n; i++) stepWorld(w, input(i).map(press)); return w; };

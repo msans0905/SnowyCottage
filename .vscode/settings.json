@@ -1,0 +1,11 @@
+{
+  // Keeps the file list short: the game's own folders, with setup files tucked under package.json.
+  "explorer.fileNesting.enabled": true,
+  "explorer.fileNesting.expand": false,
+  "explorer.fileNesting.patterns": {
+    "package.json": "package-lock.json, tsconfig*.json, vite.config.*, .gitignore",
+    "README.md": "DevTools.md, Rules and lore.md, CLAUDE.md"
+  },
+  "explorer.sortOrder": "default",
+  "files.exclude": { "node_modules": true, "dist": true, "**/.DS_Store": true }
+}

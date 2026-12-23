@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LEVEL_WIDTH, PITS, PLATFORMS, floorAt, groundAt, type PlatformKind } from '../src/level.ts';
-import { CHARGE, NO_INPUT, RESPAWN, returnX, type Input } from '../src/physics.ts';
-import { REGROW, TOUGHNESS } from '../src/platforms.ts';
-import { createWorld, stepWorld } from '../src/world.ts';
+import { LEVEL_WIDTH, PITS, PLATFORMS, MAPS, MAP_IDS, floorAt, groundAt, useMap, type MapId, type PlatformKind } from '../src/maps/level.ts';
+import { CHARGE, NO_INPUT, RESPAWN, returnX, type Input } from '../src/game/physics.ts';
+import { REGROW, TOUGHNESS } from '../src/game/platforms.ts';
+import { createWorld, stepWorld } from '../src/game/world.ts';
 
 const press = (o: Partial<Input>): Input => ({ ...NO_INPUT, ...o });
 const find = (kind: PlatformKind) => PLATFORMS.findIndex((f) => f.kind === kind && !f.part && (kind !== 'ledge' || floorAt(f.x + f.w / 2) < Infinity));
-function standing(x: number, y: number) {
-  const w = createWorld(['Mass'], false);
+function standing(x: number, y: number, map: MapId = 'cottage') {
+  const w = createWorld(['Mass'], false, 1, {}, undefined, map);
   Object.assign(w.fighters[0], { x, y });
   return w;
 }
@@ -63,10 +63,11 @@ test('planks and roofs cannot be broken', () => {
   }
 });
 
-test('falling in any pit drops the racer from the sky 1 second later, before that pit, whatever they hold', () => {
+for (const id of MAP_IDS) test(`falling in any pit in ${MAPS[id].name} drops the racer from the sky 1 second later, before that pit, whatever they hold`, () => {
+  useMap(id);
   assert.equal(RESPAWN.wait, 60);
   for (const h of PITS) for (const hold of [{}, { right: true }, { right: true, jump: true }]) {
-    const w = standing(h.x + h.w / 2, groundAt(h.x) + 30), p = w.fighters[0];
+    const w = standing(h.x + h.w / 2, groundAt(h.x) + 30, id), p = w.fighters[0];
     p.grounded = false;
     for (let i = 0; !p.gone && i < 120; i++) stepWorld(w, []);
     assert.ok(p.gone, `pit at ${h.x}`);
@@ -82,14 +83,23 @@ test('falling in any pit drops the racer from the sky 1 second later, before tha
   }
 });
 
-test('being knocked back into a pit from the far side also comes back before it', () => {
+for (const id of MAP_IDS) test(`being knocked back into a pit in ${MAPS[id].name} from the far side also comes back before it`, () => {
+  useMap(id);
   for (const h of PITS) {
-    const far = h.x + h.w + 20, w = standing(far, groundAt(far)), p = w.fighters[0];
+    const far = h.x + h.w + 20, w = standing(far, groundAt(far), id), p = w.fighters[0];
     for (let i = 0; !p.gone && i < 200; i++) stepWorld(w, [press({ left: true })]);
     assert.ok(p.gone && p.x < h.x, `pit at ${h.x}`);
   }
 });
 
 test('nobody anywhere comes back ahead of where they were lost', () => {
-  for (let x = 30; x < LEVEL_WIDTH; x += 7) { const to = returnX(x); assert.ok(to <= x && floorAt(to) < Infinity, `${x} to ${to}`); }
+  for (const id of MAP_IDS) { useMap(id);
+  for (let x = 30; x < LEVEL_WIDTH; x += 7) { const to = returnX(x); assert.ok(to <= x && floorAt(to) < Infinity, `${x} to ${to}`); } }
+});
+
+test('the glass bridge in Cuba breaks like ice, and grows back', () => {
+  useMap('cuba');
+  const i = PLATFORMS.findIndex((f) => f.kind === 'glass'), f = PLATFORMS[i], w = standing(f.x + f.w / 2, f.y - 50, 'cuba'); w.fighters[0].grounded = false;
+  for (let k = 0; k < 60 && !w.platforms.broken[i]; k++) stepWorld(w, [press({ down: true })]);
+  assert.ok(w.platforms.broken[i] > 0); for (let k = 0; k <= REGROW; k++) stepWorld(w, []); assert.equal(w.platforms.broken[i], 0);
 });

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ROSTER, type CharacterName } from '../src/characters.ts';
-import { applyHit, hurtBox } from '../src/combat.ts';
-import { GOAL_X, PLATFORMS, floorAt, groundAt } from '../src/level.ts';
-import { NO_INPUT, type Input } from '../src/physics.ts';
-import { SLING, ULT_FRAMES, PHONE, BLEED, BUY, CONFUSED, DEBT, FALCONS, HAT, HOOPS, PEN, REEL, RHINO, SHIELD, SPIN, ULTS, falconLimit, reelAt, symbolFrom } from '../src/ultimates.ts';
-import { chance } from '../src/chance.ts';
-import { createWorld, stepWorld, type World } from '../src/world.ts';
+import { ROSTER, type CharacterName } from '../src/game/characters.ts';
+import { applyHit, hurtBox } from '../src/game/combat.ts';
+import { GOAL_X, PLATFORMS, floorAt, groundAt } from '../src/maps/level.ts';
+import { NO_INPUT, type Input } from '../src/game/physics.ts';
+import { SLING, ULT_FRAMES, PHONE, BLEED, BUY, CONFUSED, DEBT, FALCONS, HAT, HOOPS, PEN, REEL, RHINO, SHIELD, SPIN, ULTS, falconLimit, reelAt, symbolFrom } from '../src/game/ultimates.ts';
+import { chance } from '../src/game/chance.ts';
+import { createWorld, stepWorld, type World } from '../src/game/world.ts';
 
 const press = (o: Partial<Input>): Input => ({ ...NO_INPUT, ...o });
 /** The first racer, then others at these distances in front, all on the first flat street. */

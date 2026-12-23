@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SOUNDS, type SoundName } from '../src/sounds.ts';
+import { SOUNDS, type SoundName } from '../src/audio/sounds.ts';
 
 // Makes the sound files in sounds/ from the recipes below.
 //   npm run sounds                    makes only the ones that are missing
@@ -73,6 +73,9 @@ const RECIPES: Record<SoundName, { loud: number; parts: Part[] }> = {
   'movement/dash': { loud: 0.45, parts: [{ wave: 'noise', long: 0.24, band: [700, 3400], q: 1.5, attack: 0.03, fade: 3 }, { wave: 'sine', hz: [220, 420], long: 0.14, loud: 0.3 }] },
   'movement/land': { loud: 0.32, parts: [{ wave: 'noise', long: 0.12, low: [1400, 400] }, { wave: 'sine', hz: [150, 80], long: 0.1, loud: 0.7 }] },
   'movement/fall-in-pit': { loud: 0.45, parts: [{ wave: 'triangle', hz: [880, 150], long: 0.75, fade: 1.6, wobble: [9, 0.03] }] },
+  'movement/splash': { loud: 0.6, parts: [{ wave: 'noise', long: 0.55, low: [5200, 500], attack: 0.004, fade: 4 }, { wave: 'noise', at: 0.09, long: 0.5, band: [900, 2600], q: 0.9, attack: 0.05, fade: 3, loud: 0.5 }, { wave: 'sine', hz: [210, 60], long: 0.2, loud: 0.7 }, ...[640, 820, 540, 960].map((hz, i): Part => ({ wave: 'sine', hz: [hz, hz * 1.7], at: 0.2 + i * 0.07, long: 0.05, loud: 0.16 }))] },
+  'movement/swim': { loud: 0.4, parts: [{ wave: 'noise', long: 0.28, band: [500, 1500], q: 1.2, attack: 0.05, fade: 2.5 }, ...[420, 560, 700].map((hz, i): Part => ({ wave: 'sine', hz: [hz, hz * 1.8], at: 0.04 + i * 0.05, long: 0.06, loud: 0.3 }))] },
+  'movement/wade': { loud: 0.18, parts: [{ wave: 'noise', long: 0.16, band: [700, 1700], q: 0.9, attack: 0.03, fade: 2.5 }, { wave: 'sine', hz: [480, 760], at: 0.05, long: 0.05, loud: 0.25 }] },
   'movement/drop-from-sky': { loud: 0.55, parts: [{ wave: 'sine', hz: [140, 50], long: 0.28 }, { wave: 'noise', long: 0.3, low: [2600, 400], loud: 0.7 }, ...chime(784, 0.08, 0.25), ...chime(1175, 0.15, 0.25)] },
 
   'attacks/punch': { loud: 0.36, parts: [{ wave: 'noise', long: 0.12, band: [2400, 700], q: 1.4, attack: 0.012 }] },
@@ -185,6 +188,7 @@ const RECIPES: Record<SoundName, { loud: number; parts: Part[] }> = {
   'shops/open': { loud: 0.4, parts: [...[0, 0.05, 0.1].map((t): Part => ({ wave: 'noise', at: t, long: 0.05, band: 1900, q: 2, loud: 0.5 })), ...chime(1319, 0.14, 0.5), ...chime(1760, 0.24, 0.6)] },
 
   'platforms/crack': { loud: 0.5, parts: [[0, 1], [0.03, 0.6], [0.075, 0.8]].flatMap(([t, loud]): Part[] => [{ wave: 'noise', at: t, long: 0.04, high: 2200, loud }, { wave: 'sine', hz: [2300, 1500], at: t, long: 0.05, loud: loud * 0.5 }]) },
+  'platforms/glass': { loud: 0.6, parts: [{ wave: 'noise', long: 0.3, high: [5200, 2600], fade: 4 }, { wave: 'sine', hz: [240, 90], long: 0.12, loud: 0.6 }, ...[3520, 4186, 2960, 4699, 3951, 5274, 3136].flatMap((hz, i) => chime(hz, 0.02 + i * 0.045, 0.26, 0.24))] },
   'platforms/break': { loud: 0.7, parts: [{ wave: 'noise', long: 0.4, low: [7000, 700] }, { wave: 'sine', hz: [170, 55], long: 0.25, loud: 0.9 }, ...[2637, 3136, 2093, 3520, 2349, 2794].flatMap((hz, i) => chime(hz, 0.05 + i * 0.055, 0.3, 0.28))] },
   'platforms/grow-back': { loud: 0.3, parts: [1319, 1568, 1976, 2637].flatMap((hz, i) => chime(hz, i * 0.05, 0.6, 0.35)) },
 

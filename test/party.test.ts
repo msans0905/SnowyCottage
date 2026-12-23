@@ -1,14 +1,14 @@
-import { FAIR } from '../src/weather.ts';
-import { createWorld, stepWorld } from '../src/world.ts';
+import { FAIR } from '../src/game/weather.ts';
+import { createWorld, stepWorld } from '../src/game/world.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { COUNTDOWN, LAST_CALL, Room, type Member } from '../server/room.ts';
-import { ROSTER } from '../src/characters.ts';
-import { groundAt, GOAL_X } from '../src/level.ts';
-import { NO_INPUT, createPlayer, type Input } from '../src/physics.ts';
-import { Predictor } from '../src/predict.ts';
-import { CLOSING, FINALE_TIME } from '../src/finale.ts';
-import { MAX_PLAYERS, fromBits, packFighter, toBits, unpackFighter, type Lobby, type ToPlayer } from '../src/protocol.ts';
+import { ROSTER } from '../src/game/characters.ts';
+import { groundAt, GOAL_X } from '../src/maps/level.ts';
+import { NO_INPUT, createPlayer, type Input } from '../src/game/physics.ts';
+import { Predictor } from '../src/net/predict.ts';
+import { CLOSING, FINALE_TIME } from '../src/game/finale.ts';
+import { MAX_PLAYERS, fromBits, packFighter, toBits, unpackFighter, type Lobby, type ToPlayer } from '../src/net/protocol.ts';
 
 Room.sky = () => FAIR;
 
@@ -240,4 +240,16 @@ test('a race ends 3 seconds after everyone is home, or when the time runs out', 
   };
   const home = ends(true), late = ends(false);
   assert.deepEqual(home.seen, [3, 2, 1]); assert.deepEqual(late.seen, [3, 2, 1]); assert.ok(home.n >= CLOSING && home.n < CLOSING + 5, `${home.n}`); assert.ok(Math.abs(late.n - LAST_CALL) < 5, `${late.n}`);
+});
+
+test('only the host chooses the map, everyone hears of it, and the race is run there', () => {
+  const room = new Room(), host = new Device(room, 'host', 0, true), guest = new Device(room, 'guest', 3);
+  host.step(NO_INPUT); guest.step(NO_INPUT); assert.equal(host.lobby.map, 'cottage');
+  guest.say({ t: 'map', map: 'cuba' }); host.step(NO_INPUT); assert.equal(host.lobby.map, 'cottage');
+  host.say({ t: 'map', map: 'the moon' }); host.say({ t: 'map' }); host.step(NO_INPUT); assert.equal(host.lobby.map, 'cottage');
+  host.say({ t: 'map', map: 'cuba' }); for (let i = 0; i < 6; i++) { host.step(NO_INPUT); guest.step(NO_INPUT); } assert.equal(guest.lobby.map, 'cuba');
+  start(host); assert.equal(room.world!.map, 'cuba');
+  for (let i = 0; i < COUNTDOWN + 400; i++) { room.tick(); host.step({ ...NO_INPUT, right: true, jump: i % 40 < 16 }); guest.step({ ...NO_INPUT, right: true, jump: i % 50 < 20 }); }
+  host.say({ t: 'map', map: 'cottage' }); assert.equal(room.map, 'cuba', 'not in the middle of a race');
+  assert.equal(guest.race!.view().map, 'cuba'); assert.ok(room.world!.fighters[0].x > 600);
 });

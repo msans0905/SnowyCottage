@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AWAY } from '../src/buddy.ts';
-import { ROSTER, type SkinName } from '../src/characters.ts';
-import { GOAL_X, PITS, groundAt } from '../src/level.ts';
-import { NO_INPUT, type Input } from '../src/physics.ts';
-import { MAX_PLAYERS } from '../src/protocol.ts';
-import { BUDDY, PHONE } from '../src/ultimates.ts';
-import { createWorld, stepWorld, type World } from '../src/world.ts';
+import { AWAY } from '../src/game/buddy.ts';
+import { ROSTER, type SkinName } from '../src/game/characters.ts';
+import { GOAL_X, PITS, groundAt } from '../src/maps/level.ts';
+import { NO_INPUT, type Input } from '../src/game/physics.ts';
+import { MAX_PLAYERS } from '../src/net/protocol.ts';
+import { BUDDY, PHONE } from '../src/game/ultimates.ts';
+import { createWorld, stepWorld, type World } from '../src/game/world.ts';
 
 /** Jonathan at 700 with Sienna beside him, and others standing this far from him. */
 function called(gaps: number[] = [], others: SkinName[] = ['Mass', 'Seb', 'Kai']) {

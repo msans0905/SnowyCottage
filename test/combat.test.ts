@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EFFECTS } from '../src/combat.ts';
-import { DUMMY_AREA } from '../src/dummy.ts';
-import { DASH, CHARGE, NO_INPUT, PUNCH, SMASH, createPlayer, fistPower, step, type Input, type Player } from '../src/physics.ts';
-import { createWorld, stepWorld } from '../src/world.ts';
+import { EFFECTS } from '../src/game/combat.ts';
+import { DUMMY_AREA } from '../src/game/dummy.ts';
+import { DASH, CHARGE, NO_INPUT, PUNCH, SMASH, createPlayer, fistPower, step, type Input, type Player } from '../src/game/physics.ts';
+import { createWorld, stepWorld } from '../src/game/world.ts';
 
 const press = (o: Partial<Input>): Input => ({ ...NO_INPUT, ...o });
 /** Two racers on open ground, the second `gap` px to the right. */

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ANNOUNCED, FINALE, announcement, newFinale, stepFinale } from '../src/finale.ts';
-import { NO_INPUT, createPlayer, step } from '../src/physics.ts';
-import { cameLast, noTally, onFire, scoreLast, scoreRace, stinks, type Tally } from '../src/tally.ts';
-import { createWorld } from '../src/world.ts';
+import { ANNOUNCED, FINALE, announcement, newFinale, stepFinale } from '../src/game/finale.ts';
+import { NO_INPUT, createPlayer, step } from '../src/game/physics.ts';
+import { cameLast, noTally, onFire, scoreLast, scoreRace, stinks, type Tally } from '../src/game/tally.ts';
+import { createWorld } from '../src/game/world.ts';
+import { MAPS } from '../src/maps/level.ts';
 
 const race = (places: number[]) => { const w = createWorld(['Kai', 'Seb', 'Gio'], true); places.forEach((place, i) => Object.assign(w.fighters[i], { place, finished: true })); return w; };
 
@@ -78,4 +79,22 @@ test('last places in a row are counted until the character races without coming 
 test('whoever came last does not cheer, and does not smell as a rhino or a star', () => {
   const f = newFinale(race([2, 1, 3]), { Gio: 1 }); assert.deepEqual(f.world.fighters.map((p) => [p.losses, p.finished]), [[0, false], [0, true], [1, false]]);
   const p = { losses: 1, hoops: 0, rhino: 0 }; assert.ok(stinks(p) && !stinks({ ...p, hoops: 5 }) && !stinks({ ...p, rhino: 5 }) && !stinks({ ...p, losses: 0 }));
+});
+
+test('in Cuba the winner runs down the jetty, dives in and comes up again, and nobody else gets wet', () => {
+  const race = createWorld(['Kai', 'Seb', 'Gio'], true, 1, {}, undefined, 'cuba'); [2, 1, 3].forEach((place, i) => Object.assign(race.fighters[i], { place, finished: true }));
+  const f = newFinale(race), seen = new Set<string>(), sea = MAPS.cuba.water[1]; assert.deepEqual(announcement(f), ['Seb', 'has jumped in the ocean!']);
+  for (let i = 0, { x, y } = f.world.fighters[0]; i < FINALE.enter; i++) {
+    stepFinale(f); const p = f.world.fighters[0]; seen.add(f.where[0]);
+    assert.ok(Math.abs(p.x - x) < 6 && Math.abs(p.y - y) < 8, `no jumps: ${p.x - x} ${p.y - y} at ${i}`); ({ x, y } = p);
+    if (i === ANNOUNCED) assert.ok(p.y > sea.y, 'in the water by the time the name is up');
+  }
+  assert.deepEqual([...seen], ['road', 'deck', 'air', 'sea']); assert.ok(f.world.fighters[0].finished, 'and waves');
+  for (const p of f.world.fighters.slice(1)) assert.ok(p.x < sea.x);
+});
+
+test('two winners in Cuba both dive in, and come up apart', () => {
+  const race = createWorld(['Kai', 'Seb'], false, 1, {}, undefined, 'cuba'); for (const p of race.fighters) Object.assign(p, { place: 1, finished: true });
+  const f = newFinale(race); for (let i = 0; i < FINALE.enter; i++) stepFinale(f);
+  assert.deepEqual(f.where, ['sea', 'sea']); assert.ok(Math.abs(f.world.fighters[0].x - f.world.fighters[1].x) > 14); assert.equal(announcement(f)[1], 'have jumped in the ocean!');
 });

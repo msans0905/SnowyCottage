@@ -11,6 +11,7 @@
     "play": "vite --open",
     "party": "vite build --logLevel warn && node server/party.ts",
     "build": "tsc --noEmit && vite build",
+    "share": "node tools/share.ts",
     "preview": "vite preview",
     "sounds": "node tools/make-sounds.ts",
     "test": "node --test test/*.test.ts"

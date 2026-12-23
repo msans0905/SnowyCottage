@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SONGS } from '../src/songs.ts';
+import { SONGS } from '../src/audio/songs.ts';
 
 test('there are three songs, each about a minute or more', () => {
   assert.equal(SONGS.length, 3);

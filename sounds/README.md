@@ -15,6 +15,9 @@
 | `land` | Landing |
 | `fall-in-pit` | Falling in a pit |
 | `drop-from-sky` | Landing after a respawn |
+| `splash` | A racer falls into water, or the winner jumps into the ocean |
+| `swim` | A stroke, by pressing jump under water |
+| `wade` | Your own racer walks through water |
 
 ## attacks
 
@@ -181,6 +184,7 @@
 | --- | --- |
 | `crack` | Ice or bridge is damaged |
 | `break` | It breaks |
+| `glass` | A pane of the glass bridge in Cuba breaks |
 | `grow-back` | It returns |
 
 ## race

@@ -2,34 +2,59 @@
 
 ## The idea
 
-One snowy day, twelve friends race through the village to Mass's cottage on the hill. Some days they set out in bright sunshine, some at sunset and some under the stars.
+One snowy day, twelve friends race through the village to Mass's cottage on the hill. When they have had enough of the cold, they fly to Cuba and race through a resort to the sea instead. Some days they set out in bright sunshine, some at sunset and some under the stars.
 
-**First to Mass's cottage wins.** Fighting never wins the race by itself. It slows rivals down and buys you ground.
+**First to the end wins.** Fighting never wins the race by itself. It slows rivals down and buys you ground.
+
+## The maps
+
+After choosing a racer you choose where to race. In a party, the host chooses for everyone.
+
+### Mass' Cottage
 
 The road runs through six places:
 
 1. **Cottage Row**, among the cottages and gardens
 2. **Market Square**, past the stalls
-3. **Beaverton**, home of two restaurants, Pirates and Crusties. Mind the two villagers who couldn't wait
+3. **Beaverton**, home of two restaurants, Pirates and Crusty's. Mind the two villagers who couldn't wait
 4. **Pinewood Trail**, through the pines
 5. **Frozen Falls**, all ice and crystals. Look for the M&M statue after the lake
 6. **Lantern Hill**: through the gate, past the lantern maker's, the old lantern tree and the beacon, up to Mass's cottage. You can also cross most of it from one giant hanging lantern to the next
+
+### Cuba
+
+Seven places, each with its own things to jump on:
+
+1. **Resort Lobby**, over suitcases and the front desk, up to the galleries and chandeliers
+2. **Lobby Bar**, along the bar and across the ceiling fans while the band plays
+3. **Outdoor Lounge**, and a **glass bridge** over the lagoon. The glass breaks like ice. Underneath are stepping stones
+4. **The Pool**, shallow at both ends and over your head in the middle, with a bar beside it. A man next door sells chicken and rice. He only waves for now
+5. **Jungle Boardwalk**, on wooden decks and logs swinging from creepers, over a deep ravine
+6. **Beach Bar**, on the sand, over surfboards and hammocks
+7. **The Beach**, past the lifeguards and down to the water. **Reaching the ocean is the finish**
+
+It never snows in Cuba. Rain and thunderstorms do come, but indoors you stay dry and lightning can't reach you.
 
 ## Rules
 
 - **Going out:** you are gone for 1 second, then drop back in just behind where it happened. Pits do this, and so do some ultimates.
 - **Wide chasms:** cross low on small stones, or high on ice pillars. Miss, and you start that chasm again. Down on a high ledge drops you to the low way.
 - **Getting hit:** you are stunned, pushed and slowed for a moment. There is no health bar.
-- **Ice ledges and bridges** break after 3 punches or 1 down smash. They grow back after 6 seconds.
-- **Finishing:** the line is under the arch in front of Mass's cottage. Getting past it counts however you do it, even in the air or knocked across.
+- **Water:** the pool slows you down, more the deeper you are. Once it is over your head you sink slowly, and every press of jump is a stroke up, as often as you like. It can't hurt you, but it is quicker to cross on the floats and shades. The lagoon under the glass bridge is different: fall in and you go out, as in any pit.
+- **Ice ledges, bridges and glass** break after 3 punches or 1 down smash. They grow back after 6 seconds.
+- **Finishing:** the line is under the arch in front of Mass's cottage, or in Cuba under the one at the water's edge. Getting past it counts however you do it, even in the air or knocked across.
 - **Scoreboard:** after every race, whoever came first gets a mark beside their character's name. It belongs to the character, not to whoever was playing them, and stays until the host closes the party. On your own, it stays until you close the tab.
-- **The winner goes in:** when a race is over, everyone watches the winner walk into Mass's cottage. Then comes the scoreboard, then choosing racers again.
+- **The winner goes in:** when a race is over, everyone watches the winner walk into Mass's cottage or, in Cuba, run down the jetty and jump in the ocean. Then comes the scoreboard, then choosing racers again.
 - **Win streak:** a character who wins 3 races in a row catches fire. They get a flame beside their wins, glow like hot coals for everyone to see, on the select screen too, and run 10% faster until they lose a race. Like the marks, it belongs to the character. Sitting a race out does not end it.
-- **Jonathan and Sienna:** if Jonathan wins with Sienna still beside him, they walk into the cottage together.
+- **Jonathan and Sienna:** if Jonathan wins with Sienna still beside him, they walk into the cottage together, or jump in together.
 - **Coming last:** the character who came last is shown on the scoreboard, and goes into their next race smelling as if they had an accident. Everyone sees a poo on their card when choosing racers: bigger after two last places in a row, old and crusty after three. It looks worse but does nothing more. It lasts until that character finishes a race without coming last. If some racers never finish, last is whoever is furthest back.
 - **The smell:** any shopkeeper has a 10% chance of noticing it, and throws you out a quarter of a second after you stop. That shop will not have you back that race, but it stays open for everyone else. If the Zyn Bandits' police were coming anyway, they turn up after the usual wait, and they have the same chance of minding the smell and throwing you out too. Nobody smells while they are a rhino or a basketball star.
-- **Locking in:** in a party, everyone chooses a racer and locks it in before every race. The host can only start once everyone has.
+- **Locking in:** in a party, everyone chooses a racer and locks it in before every race. Once everyone has, the host chooses the map and starts.
 - **Ending a party race:** it ends when everyone is home, or 45 seconds after the first person finishes.
+
+## Racing the bots
+
+For now, and only when you play alone: go left from the start to the **Bot race** stand and stand still for 1 second. The two training dummies become Bot 1 (red) and Bot 2 (blue) and line up there. After 3, 2, 1 they race you to the end. They jump, dash and punch, but have no ultimate. If one of them wins, it gets the ending and your win streak is over. Restart to turn them back into dummies.
 
 ## Time and weather
 
@@ -37,7 +62,7 @@ Every race has one time of day and one kind of weather, the same for everyone. D
 
 - **Snow:** sheets of ice lie on parts of the road. You take longer to get going, turn and stop on them.
 - **Rain:** wet, but harmless.
-- **Muttley:** a pirate dog who only comes out when it rains, thunderstorms included. There are 1 to 3 of him along the road, sitting, lying about or fast asleep. He is just happy to see you. After a rainy race he is also asleep outside Mass's cottage, until the winner wakes him. In a thunderstorm he can be struck too: every time lightning strikes, there is a 10% chance of an extra bolt just for him. It doesn't hurt you, but he sits there singed and sad for the rest of the race. It can't happen to the same Muttley twice. In any other weather he is nowhere to be found.
+- **Muttley:** a pirate dog who only comes out when it rains, thunderstorms included. There are 1 to 3 of him along the road, sitting, lying about or fast asleep. He is just happy to see you. After a rainy race he is also asleep near the finish, until the winner wakes him. In a thunderstorm he can be struck too: every time lightning strikes, there is a 10% chance of an extra bolt just for him. It doesn't hurt you, but he sits there singed and sad for the rest of the race. It can't happen to the same Muttley twice. In any other weather he is nowhere to be found.
 - **Thunderstorm:** lightning strikes every few seconds. Sparks and a **!** show where it is about to land, unless it is far away and harmless.
   - **It can hit a racer,** who is stunned for over a second, along with anyone right beside them. Ghost dashing, being a rhino or anything else that protects you works.
   - **It can hit a tree or something wooden,** which burns for 6 seconds. The flames at the bottom are the dangerous part, and low enough to jump. Run into them and you get burnt: thrown back, covered in soot and stunned for over a second.
@@ -59,6 +84,7 @@ Every race has one time of day and one kind of weather, the same for everyone. D
 | Sound effects on or off | N | |
 | Restart (alone only) | R | |
 | Change racer (alone only) | Esc | |
+| Back from the maps to the racers | Esc | Back |
 | End the race (party host only) | Esc twice | |
 
 You keep a little momentum. Let go of the arrow and you slide a short way before you stop, so mind the pits. A dash ends in a short slide too, and the faster you are already going, the further you dash. You can dash again after just under a second.
